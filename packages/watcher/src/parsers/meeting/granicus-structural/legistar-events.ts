@@ -13,7 +13,7 @@ import {
 } from "../../../clients/granicus/legistar-recordings.js";
 import type { ParserContext } from "../../registry.js";
 import { detectCancelled } from "../legistar-structural/event-kinds.js";
-import { LEGISTAR_USER_AGENT } from "../legistar-structural/orchestrator.js";
+import { legistarUserAgent } from "../legistar-structural/orchestrator.js";
 import type { AgendaLandingReader } from "./relisted-clips.js";
 
 export interface FiledClips {
@@ -46,7 +46,7 @@ export async function readLegistarRecordingEvents(
   ctx: ParserContext,
 ): Promise<readonly LegistarRecordingEvent[] | null> {
   if (recordings === null) return null;
-  const client = createRealLegistarClient(recordings.legistarClient, LEGISTAR_USER_AGENT, ctx.httpClient);
+  const client = createRealLegistarClient(recordings.legistarClient, legistarUserAgent(), ctx.httpClient);
   return (await client.getEvents(recordings.legistarBodyIds))
     .filter((event) => !isTestMeeting(event.comment ?? ""))
     .map((event) => ({

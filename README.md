@@ -2,6 +2,8 @@
 
 Public-record meeting collector and full-text + semantic search archive for Orange County's 34 city councils.
 
+The hosted archive runs at [councilalerts.org](https://councilalerts.org).
+
 ## Packages
 
 | Package | Role |
@@ -39,7 +41,7 @@ The search portal listens on `http://localhost:8080` by default (override with `
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `POSTGRES_PASSWORD` | Yes | — | PostgreSQL password used by the database, API, and collector |
-| `SITE_ORIGIN` | Yes | — | Public origin (`https://search.example.com`) embedded in `robots.txt` and `sitemap.xml` |
+| `SITE_ORIGIN` | Yes | — | Public origin (`https://search.example.com`) embedded in `robots.txt`, `sitemap.xml`, canonical links, and the watcher's Legistar User-Agent |
 | `POSTGRES_DB` | No | `councilalerts` | PostgreSQL database name |
 | `POSTGRES_USER` | No | `councilalerts` | PostgreSQL role name |
 | `SEARCH_PORT` | No | `8080` | Host port bound to the web UI |

@@ -53,6 +53,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-councilalerts}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-councilalerts}
+      SITE_ORIGIN: ${SITE_ORIGIN:?SITE_ORIGIN must be set}
       EXTRACT_API_URL: ${EXTRACT_API_URL:-}
       TRANSCRIBE_API_URL: ${TRANSCRIBE_API_URL:-}
       EXTRACT_OCR_URL: ${EXTRACT_OCR_URL:-}

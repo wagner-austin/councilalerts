@@ -78,15 +78,19 @@ const log = createStructuredLogger("watcher");
 
 const WALK_CONCURRENCY = 6;
 
-export const LEGISTAR_USER_AGENT: string =
-  "councilalerts-watcher/1.0 (councilalerts.org)";
+export function legistarUserAgent(siteOrigin: string | undefined = process.env["SITE_ORIGIN"]): string {
+  const trimmed = siteOrigin?.trim() ?? "";
+  if (trimmed === "") return "councilalerts-watcher/1.0";
+  const host = new URL(trimmed).host;
+  return `councilalerts-watcher/1.0 (${host})`;
+}
 
 interface ClientFactory {
   (legistarClient: string, ctx: ParserContext): LegistarClient;
 }
 
 const _defaultClientFactory: ClientFactory = (legistarClient, ctx) =>
-  createRealLegistarClient(legistarClient, LEGISTAR_USER_AGENT, ctx.httpClient);
+  createRealLegistarClient(legistarClient, legistarUserAgent(), ctx.httpClient);
 
 let _clientFactory: ClientFactory = _defaultClientFactory;
 

@@ -20,7 +20,7 @@ import {
 import {
   _resetClientFactoryForTesting,
   _setClientFactoryForTesting,
-  LEGISTAR_USER_AGENT,
+  legistarUserAgent,
   parseLegistarStructural,
 } from "../../../../src/parsers/meeting/legistar-structural/orchestrator.js";
 import {
@@ -589,7 +589,7 @@ describe("parseLegistarStructural", () => {
     );
   });
 
-  it("sends an identifying User-Agent with no URL scheme (Akamai 403 guard)", async () => {
+  it("sends an identifying User-Agent derived from SITE_ORIGIN with no URL scheme (Akamai 403 guard)", async () => {
     _resetClientFactoryForTesting();
     const seenUserAgents: string[] = [];
     const realHttp = createRealHttpClient();
@@ -609,16 +609,28 @@ describe("parseLegistarStructural", () => {
       },
     };
 
-    const out = await parseLegistarStructural(
-      SOURCE_CONFIG,
-      buildParserContext({ httpClient: recordingHttp }),
-    );
-    expect(out).toEqual([]);
-    expect(seenUserAgents.length).toBeGreaterThan(0);
-    for (const ua of seenUserAgents) {
-      expect(ua).toBe(LEGISTAR_USER_AGENT);
-      expect(ua).toBe("councilalerts-watcher/1.0 (councilalerts.org)");
-      expect(ua).not.toMatch(/https?:\/\//i);
+    const prevOrigin = process.env["SITE_ORIGIN"];
+    try {
+      process.env["SITE_ORIGIN"] = "https://search.example.com";
+      const out = await parseLegistarStructural(
+        SOURCE_CONFIG,
+        buildParserContext({ httpClient: recordingHttp }),
+      );
+      expect(out).toEqual([]);
+      expect(seenUserAgents.length).toBeGreaterThan(0);
+      for (const ua of seenUserAgents) {
+        expect(ua).toBe(legistarUserAgent("https://search.example.com"));
+        expect(ua).toBe("councilalerts-watcher/1.0 (search.example.com)");
+        expect(ua).not.toMatch(/https?:\/\//i);
+      }
+      delete process.env["SITE_ORIGIN"];
+      expect(legistarUserAgent()).toBe("councilalerts-watcher/1.0");
+    } finally {
+      if (prevOrigin === undefined) {
+        delete process.env["SITE_ORIGIN"];
+      } else {
+        process.env["SITE_ORIGIN"] = prevOrigin;
+      }
     }
   });
 
