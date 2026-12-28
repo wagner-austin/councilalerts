@@ -1,0 +1,14 @@
+{
+  "ignored": [
+    {
+      "urlPattern": "https://api.agendalink.app/api/boards/regular/{client}",
+      "method": "GET",
+      "reason": "Lists a client's boards for the engage site's filter. The typed client reads each meeting's board off its year list (department.name), which is what a registry entry's board prefixes match, so it never needs the list on its own."
+    },
+    {
+      "urlPattern": "https://api.agendalink.app/api/engage/minutes/{id}",
+      "method": "GET",
+      "reason": "A meeting's minutes as data, which the engage site renders when no minutes PDF is posted."
+    }
+  ]
+}

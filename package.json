@@ -1,0 +1,33 @@
+{
+  "name": "councilalerts",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "packages/db",
+    "packages/embed",
+    "packages/public-portal",
+    "packages/civic-sources",
+    "packages/search-query-parser",
+    "packages/public-search-core",
+    "packages/archive-web",
+    "packages/search",
+    "packages/watcher"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@councilalerts/shared && npm run build --workspace=@councilalerts/civic-sources && npm run build --workspace=@councilalerts/public-portal && npm run build --workspace=@councilalerts/db && npm run build --workspace=@councilalerts/embed && npm run build --workspace=@councilalerts/search-query-parser && npm run build --workspace=@councilalerts/public-search-core && npm run build --workspace=@councilalerts/archive-web && npm run build --workspace=@councilalerts/watcher",
+    "test": "vitest run",
+    "typecheck": "npm run build",
+    "check": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "26.4.1",
+    "@types/pg": "8.23.1",
+    "jsdom": "29.1.1",
+    "prettier": "3.5.3",
+    "typescript": "5.9.3",
+    "vitest": "5.0.5"
+  }
+}

@@ -1,0 +1,17 @@
+export enum IngestibleFormatSlug {
+  Pdf = "pdf",
+  Pptx = "pptx",
+  Docx = "docx",
+  Xlsx = "xlsx",
+  Png = "png",
+  Jpeg = "jpeg",
+  Gif = "gif",
+  Html = "html",
+  Rtf = "rtf",
+  Doc = "doc",
+  Xls = "xls",
+  Ppt = "ppt",
+  Pub = "pub",
+  Heic = "heic",
+  Txt = "txt",
+}

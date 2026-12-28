@@ -1,0 +1,30 @@
+.meeting {
+    overflow-wrap: anywhere;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 1.4rem 1.6rem;
+    margin-bottom: 1rem;
+}
+.meeting-title { font-weight: 700; font-size: 1.25rem; line-height: 1.35; margin-bottom: 0.3rem; }
+.meeting-meta {
+    color: var(--fg-muted);
+    font-size: 0.9rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+}
+.meeting-link { color: var(--accent); text-decoration: none; }
+.meeting-link:hover { text-decoration: underline; }
+.meeting .result {
+    background: transparent;
+    border: none;
+    border-top: 1px solid var(--card-border);
+    border-radius: 0;
+    padding: 1rem 0 0;
+    margin: 1rem 0 0;
+}
+.result-place { color: var(--fg); font-size: 0.9rem; margin-top: 0.4rem; }
+.result-also { color: var(--fg-muted); font-size: 0.85rem; margin-top: 0.3rem; }
+.more-matches { color: var(--fg-muted); font-size: 0.9rem; margin-top: 1rem; }

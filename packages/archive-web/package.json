@@ -1,0 +1,25 @@
+{
+  "name": "@councilalerts/archive-web",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "dist/main.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@councilalerts/shared": "*",
+    "@councilalerts/embed": "*",
+    "@councilalerts/public-portal": "*",
+    "@councilalerts/public-search-core": "*",
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "pg": "8.23.0",
+    "zod": "4.6.7"
+  }
+}

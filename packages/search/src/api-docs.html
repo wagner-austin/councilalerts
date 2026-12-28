@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>API Docs — Council Alerts</title>
+    <link rel="canonical" href="${SITE_ORIGIN}/api/docs">
+    <style>
+        :root {
+            --bg: #fafafa;
+            --fg: #1a1a1a;
+            --fg-muted: #555;
+            --fg-dim: #777;
+            --card-bg: white;
+            --card-border: #ddd;
+            --code-bg: #f5f5f5;
+            --code-border: #e0e0e0;
+            --accent: #1f6feb;
+            --accent-hover: #1858c4;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #121212;
+                --fg: #ececec;
+                --fg-muted: #b8b8b8;
+                --fg-dim: #8a8a8a;
+                --card-bg: #1d1d1d;
+                --card-border: #2e2e2e;
+                --code-bg: #1a1a1a;
+                --code-border: #2e2e2e;
+                --accent: #4a90ff;
+                --accent-hover: #6aa6ff;
+            }
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 16px;
+            line-height: 1.6;
+            color: var(--fg);
+            background: var(--bg);
+            padding: 2.5rem clamp(1rem, 4vw, 3rem);
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            margin-bottom: 0.3rem;
+        }
+        h2 {
+            font-size: 1.35rem;
+            font-weight: 600;
+            margin: 2.5rem 0 0.75rem;
+            padding-top: 1.25rem;
+            border-top: 1px solid var(--card-border);
+        }
+        h3 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.5rem;
+            color: var(--fg-muted);
+        }
+        p { margin-bottom: 0.9rem; color: var(--fg-muted); }
+        .subtitle {
+            color: var(--fg-dim);
+            font-size: 1rem;
+            margin-bottom: 2rem;
+        }
+        code {
+            background: var(--code-bg);
+            border: 1px solid var(--code-border);
+            border-radius: 3px;
+            padding: 0.05rem 0.4rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.9em;
+            color: var(--fg);
+        }
+        pre {
+            background: var(--code-bg);
+            border: 1px solid var(--code-border);
+            border-radius: 6px;
+            padding: 1rem 1.25rem;
+            margin: 0.75rem 0 1.25rem;
+            overflow-x: auto;
+            line-height: 1.5;
+        }
+        pre code {
+            background: transparent;
+            border: none;
+            padding: 0;
+            font-size: 0.875rem;
+        }
+        ul { margin: 0 0 1rem 1.5rem; color: var(--fg-muted); }
+        li { margin-bottom: 0.35rem; }
+        li code { font-size: 0.85em; }
+        a { color: var(--accent); text-decoration: none; }
+        a:hover { color: var(--accent-hover); text-decoration: underline; }
+        .nav {
+            margin-bottom: 1.5rem;
+            font-size: 0.95rem;
+            color: var(--fg-dim);
+        }
+    </style>
+</head>
+<body>
+    <div class="nav">&larr; <a href="/">Back to Council Alerts</a></div>
+    <h1>Council Alerts API Reference</h1>
+    <p class="subtitle">Endpoints for programmatic search across Orange County city councils dated 2020-01-01 to 2026-12-31. Canonical host: <code>${SITE_ORIGIN}</code>. No authentication. Public GET endpoints send <code>Access-Control-Allow-Origin: *</code> (<code>Access-Control-Allow-Methods: GET, OPTIONS</code>, <code>Access-Control-Allow-Headers: Content-Type</code>) with no <code>Access-Control-Allow-Credentials</code> header; successful JSON answers on <code>/api/search</code> and <code>/api/catalog</code> send <code>Cache-Control: public, max-age=300</code> (error answers send <code>Cache-Control: no-store</code>).</p>
+
+    <p>
+        This page is the human-readable companion to
+        <a href="/llms.txt"><code>/llms.txt</code></a> (machine-readable,
+        the same content in markdown).
+    </p>
+
+    <h2>AI agents: start here</h2>
+    <p>
+        The URL <code>/ai?q=YOUR+QUERY</code> returns a fully rendered HTML page
+        with results inlined &mdash; no JavaScript, no follow-up fetch, no whitelist hop.
+        (The site root <code>/?q=…</code> serves the interactive browser app instead;
+        without a JavaScript runtime it returns an empty shell.)
+        Try these (each is a distinct query, so your tool's response cache won't key
+        them to the same page):
+    </p>
+    <ul>
+        <li><a href="/ai?q=calpers+unfunded+liability">/ai?q=calpers+unfunded+liability</a></li>
+        <li><a href="/ai?q=irvine+council+june+9+2026">/ai?q=irvine+council+june+9+2026</a></li>
+        <li><a href="/ai?q=great+park+budget">/ai?q=great+park+budget</a></li>
+    </ul>
+    <p>
+        Substitute your own query in <code>q=…</code>. The HTML response carries the
+        same fields as <code>/api/search</code> &mdash; same backend, different presentation.
+    </p>
+
+    <h2><code>GET /api/search</code></h2>
+    <p>Hybrid keyword + semantic search across every indexed document. Returns up to 50 hits per page.</p>
+
+    <h3>Query parameters</h3>
+    <ul>
+        <li><code>q</code> &mdash; natural-language or keyword query. Required unless a filter below is given; filters with no <code>q</code> list that filter's documents, newest meeting first.</li>
+        <li><code>jurisdiction</code> &mdash; optional. One or more agency slugs from <a href="#catalog"><code>/api/catalog</code></a>, separated by commas, e.g. <code>irvine</code> or <code>irvine,anaheim,santa-ana</code>. Omit it to search every agency.</li>
+        <li><code>body</code> &mdash; optional. Body slug from the catalog, e.g. <code>council</code>. Combine with <code>jurisdiction</code>; body slugs repeat across agencies.</li>
+        <li><code>type</code> &mdash; optional. Document type slug from the catalog, e.g. <code>minutes</code>.</li>
+        <li><code>date</code> &mdash; optional. <code>YYYY-MM-DD</code> meeting date. Undated documents (ordinances, standalone fiscal documents) never match it.</li>
+        <li><code>sort</code> &mdash; optional. <code>relevance</code> or <code>date</code>. <code>date</code> lists the newest 1,000 matching documents, newest meeting first, grouped by meeting. Omitted, it is relevance unless <code>q</code> carries <code>latest</code>, <code>newest</code>, <code>recent</code> or <code>last</code>, which ask for date order and are not searched for themselves; <code>q=latest</code> alone lists the newest documents.</li>
+        <li><code>limit</code> &mdash; optional, default 20, max 50. How many groups (meetings) a page holds.</li>
+        <li><code>offset</code> &mdash; optional, default 0. The index of the page's first group.</li>
+    </ul>
+    <p>Words in <code>q</code> that name an agency, a body, a document type or a date are recognised as filters too. Agency and date filters always remain applied. An inferred body or document type that matches nothing may be searched as words instead; <code>relaxedFacets</code> names only those relaxed terms. <code>coverageNotice</code> explains an agency unavailable on this portal, or is <code>null</code> when the requested agencies are published.</p>
+
+    <h3>Example</h3>
+<pre><code>curl '${SITE_ORIGIN}/api/search?q=calpers+unfunded+liability&amp;limit=3'</code></pre>
+
+    <h3>Example response</h3>
+<pre><code>{
+  "groups": [
+    {
+      "meeting": {
+        "meetingId": 7575,
+        "date": "2026-06-09",
+        "meetingType": "regular",
+        "meetingName": "City Council Regular Meeting",
+        "jurisdiction": "irvine",
+        "body": "council",
+        "agendaUrl": "https://granicus.com/MetaViewer.php?meta_id=99",
+        "videoUrl": null,
+        "jurisdictionLabel": "Irvine",
+        "bodyLabel": "Council",
+        "meetingTypeLabel": "Regular meeting"
+      },
+      "matchCount": 4,
+      "moreMatches": 3,
+      "matches": [
+    {
+      "title": "Irvine Council — June 9th, 2026 — Item 6.4: CalPERS Discussion",
+      "heading": "CalPERS Discussion",
+      "agendaItem": "6.4",
+      "documentId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "pageNumber": 12,
+      "snippet": "... &lt;&lt;CalPERS&gt;&gt; unfunded liability ...",
+      "rank": 0.0346,
+      "category": "irvine.council.staff-report",
+      "source": "https://granicus.com/MetaViewer.php?meta_id=12345",
+      "firstPageTimestamp": "",
+      "deepLinkSeconds": null,
+      "meetingDate": "2026-06-09",
+      "meetingAgendaUrl": "https://granicus.com/MetaViewer.php?meta_id=99",
+      "meetings": [
+        {
+          "meetingId": 7575,
+          "date": "2026-06-09",
+          "meetingType": "regular",
+          "meetingName": "City Council Regular Meeting",
+          "jurisdiction": "irvine",
+          "body": "council",
+          "role": "attachment",
+          "agendaItem": { "id": 120334, "number": "6.4", "title": "CalPERS Discussion" },
+          "agendaUrl": "https://granicus.com/MetaViewer.php?meta_id=99",
+          "videoUrl": null
+        }
+      ],
+      "items": [{ "id": 120334, "number": "6.4", "title": "CalPERS Discussion" }],
+      "matchingPages": [12, 14, 15],
+      "matchingPageCount": 3,
+      "jurisdictionLabel": "Irvine",
+      "bodyLabel": "Council",
+      "docTypeLabel": "Staff Report",
+      "alsoFiledUnder": []
+    }
+      ]
+    }
+  ],
+  "totalGroups": 9,
+  "totalMatches": 17,
+  "matchingDocuments": 17,
+  "matchingJurisdictions": 4,
+  "sort": "relevance",
+  "wordsTooCommon": false,
+  "coverageNotice": null,
+  "offset": 0,
+  "limit": 3,
+  "relaxedFacets": []
+}</code></pre>
+
+    <h3>Field reference</h3>
+    <p>Results come grouped by meeting: each group is one published meeting and the matching documents it holds, best first, and a document bound to no meeting is a group of its own. A document linked to several meetings is placed once: under the meeting it records (minutes, a transcript) or belongs to, before a later meeting it is attached to.</p>
+    <ul>
+        <li><code>groups</code> &mdash; the page's groups, in relevance or date order.</li>
+        <li><code>meeting</code> &mdash; the group's meeting, as in <code>meetings</code> below with <code>jurisdictionLabel</code>, <code>bodyLabel</code> and <code>meetingTypeLabel</code> (e.g. <code>Special meeting</code>) to display, or <code>null</code> for a document bound to no meeting. Two meetings of one body on one day are two groups.</li>
+        <li><code>matchCount</code> &mdash; how many matching documents the group holds.</li>
+        <li><code>moreMatches</code> &mdash; how many of them the group does not show: it shows at most 3, the best first. Words in <code>q</code> or a <code>type</code> filter choose which of a meeting's documents are shown.</li>
+        <li><code>matches</code> &mdash; the documents shown, each with the fields below.</li>
+        <li><code>title</code> &mdash; the document's whole title, as stored. An agenda attachment's opens with its agency, body and meeting date.</li>
+        <li><code>heading</code> &mdash; what the document is: an attachment's own label, without the agency, body and date the label fields carry, and otherwise the whole <code>title</code>.</li>
+        <li><code>agendaItem</code> &mdash; the agenda item the title names beside its label, e.g. <code>6.4</code>, or <code>null</code>.</li>
+        <li><code>snippet</code> &mdash; the matched passage, matched words marked <code>&lt;&lt;word&gt;&gt;</code>. The extracted text's line wraps are joined, so a sentence a PDF wrapped reads as one line; paragraph breaks, transcript timestamps, <code>Label:</code> lines, list items and headings keep their own lines.</li>
+        <li><code>source</code> &mdash; original document URL (PDF or Granicus video). Use for citations and follow-up fetches.</li>
+        <li><code>meetingDate</code> &mdash; <code>YYYY-MM-DD</code> of the parent meeting, or <code>null</code> for documents not bound to a meeting (vault PDFs, standalone fiscal docs).</li>
+        <li><code>meetingAgendaUrl</code>: the agenda of the meeting on <code>meetingDate</code>, taken from the first entry of <code>meetings</code> on that date that carries an <code>agendaUrl</code>, or <code>null</code> when none does.</li>
+        <li><code>meetings</code>: every published meeting the document is linked to, oldest first. <code>role</code> says how (<code>agenda</code>, <code>minutes</code>, <code>transcript</code> or <code>attachment</code>), and an attachment names the <code>agendaItem</code> it is filed under, whose <code>number</code> is <code>null</code> when the agenda prints none. Minutes are often also attached to the later meeting that approved them, so one document can name two meetings. <code>meetingId</code> is an internal key that changes when duplicate meetings are merged: group by it within one response, never store it. Empty for a document bound to no meeting.</li>
+        <li><code>deepLinkSeconds</code> &mdash; for transcript matches, the proportional spoken-position offset. Append <code>?t=&lt;seconds&gt;s</code> to a YouTube <code>source</code> URL to jump to the match.</li>
+        <li><code>jurisdictionLabel</code> / <code>bodyLabel</code> / <code>docTypeLabel</code> &mdash; human display strings resolved from the slug.</li>
+        <li><code>items</code> &mdash; the agenda items of the group's meeting the document is filed under, each with its <code>id</code>, its <code>number</code> (<code>null</code> when the agenda prints none) and its <code>title</code>. Empty when it is filed under none of them, as a meeting's own agenda and minutes are.</li>
+        <li><code>matchingPages</code> &mdash; the document's matching pages, in page order, at most 20; <code>matchingPageCount</code> is how many there are in all.</li>
+        <li><code>alsoFiledUnder</code> &mdash; the other bodies the same document is filed under. A joint meeting's packet is one document under two bodies and a <code>body=</code> filter finds it through either, so a result whose own labels name another body is explained here. Empty for the ordinary document.</li>
+        <li><code>totalGroups</code> &mdash; the groups you can page through.</li>
+        <li><code>totalMatches</code> &mdash; the documents those groups hold. In relevance order they are the best-ranked candidates, and in date order the newest 1,000, so it can be smaller than <code>matchingDocuments</code>.</li>
+        <li><code>matchingDocuments</code> &mdash; every document with a page matching the query.</li>
+        <li><code>matchingJurisdictions</code> &mdash; how many agencies those documents are filed under, counting only the filings your filters admit. A document first filed under another city and also filed under the one city you selected counts that selected city alone, while its <code>jurisdictionLabel</code> still names where it was first filed.</li>
+        <li><code>sort</code> &mdash; the order the results are in, <code>relevance</code> or <code>date</code>.</li>
+        <li><code>wordsTooCommon</code> &mdash; <code>true</code> when nothing was found because every word of <code>q</code> is too common to search on (English stopwords such as <code>most</code> or <code>the</code>).</li>
+        <li><code>relaxedFacets</code> &mdash; non-empty when the results answer a wider question than the one asked (see the note on filters above).</li>
+        <li><code>snippet</code> &mdash; uses <code>&lt;&lt;...&gt;&gt;</code> markers (not <code>&lt;mark&gt;</code>) to delimit matched terms.</li>
+    </ul>
+
+    <h2 id="catalog"><code>GET /api/catalog</code></h2>
+    <p>What the portal holds: every published agency, every body under it and every document type, with document counts, earliest and latest meeting dates and the time of the last update. <code>floorDate</code> is the earliest meeting date the portal serves: every count, every search and every document read holds only documents dated on or after it, so a document dated earlier, or with no meeting date, is not served. Each agency carries its <code>kind</code> (<code>city</code>, <code>water</code>, <code>school</code>, <code>sanitation</code>, <code>fire</code>, <code>other-district</code>) and its date range across all its bodies, and <code>kinds</code> lists the kinds present, in display order, with their headings. The slugs in the response are the exact values the <code>jurisdiction</code>, <code>body</code> and <code>type</code> filters accept. A body listed with zero documents is covered but holds nothing yet. A document type's count is what its filtered listing returns, so a document filed under two bodies (a joint meeting's packet) is in both bodies' counts; the agency and overall totals count each document once. No parameters; cacheable for five minutes.</p>
+
+    <h3>Example</h3>
+<pre><code>curl '${SITE_ORIGIN}/api/catalog'</code></pre>
+
+    <h3>Example response (abridged)</h3>
+<pre><code>{
+  "floorDate": "2020-01-01",
+  "documents": 45771,
+  "kinds": [
+    { "kind": "city", "kindLabel": "Cities" },
+    { "kind": "water", "kindLabel": "Water districts" }
+  ],
+  "jurisdictions": [
+    {
+      "jurisdiction": "irvine",
+      "jurisdictionLabel": "Irvine",
+      "kind": "city",
+      "basis": "City of Irvine &mdash; City Council agendas, minutes, reports and meeting records published by the city's own Granicus and OnBase agenda portals. ...",
+      "documents": 36000,
+      "oldestMeetingDate": "2020-01-14",
+      "newestMeetingDate": "2026-09-25",
+      "lastIngestedAt": "2026-09-25T01:15:20Z",
+      "bodies": [
+        {
+          "body": "council",
+          "bodyLabel": "Council",
+          "documents": 10694,
+          "oldestMeetingDate": "2020-01-14",
+          "newestMeetingDate": "2026-09-22",
+          "lastIngestedAt": "2026-09-25T01:15:20Z",
+          "categories": [
+            {
+              "category": "irvine.council.agenda",
+              "docType": "agenda",
+              "docTypeLabel": "Agenda",
+              "documents": 630,
+              "oldestMeetingDate": "2020-01-14",
+              "newestMeetingDate": "2026-09-22",
+              "lastIngestedAt": "2026-09-23T04:00:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}</code></pre>
+
+    <h2><code>GET /api/documents/&lt;id&gt;/pages</code></h2>
+    <p>Read pages from a specific document. Use the <code>documentId</code> returned by <code>/api/search</code>, and page through to <code>total</code> for the whole document.</p>
+
+    <h3>Query parameters</h3>
+    <ul>
+        <li><code>offset</code> &mdash; default 0. First page to return.</li>
+        <li><code>limit</code> &mdash; default 10, max 20.</li>
+    </ul>
+
+    <h3>Example</h3>
+<pre><code>curl '${SITE_ORIGIN}/api/documents/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/pages?offset=10&amp;limit=3'</code></pre>
+
+    <h3>Redirects</h3>
+    <p>Duplicate documents are periodically merged, which retires the losing <code>documentId</code>. A request for a retired id returns the surviving document rather than a 404, and the response carries <code>redirectedFrom</code> set to the id you asked for. Treat that field as a signal to update whatever stored the old id. It is absent on every other response.</p>
+
+    <h2>Coverage</h2>
+    <p>Currently indexed jurisdictions:</p>
+    <ul>
+        <li><strong>Aliso Viejo</strong> (<code>aliso-viejo.*</code>) &mdash; City Council.</li>
+        <li><strong>Anaheim</strong> (<code>anaheim.*</code>) &mdash; City Council.</li>
+        <li><strong>Brea</strong> (<code>brea.*</code>) &mdash; City Council.</li>
+        <li><strong>Buena Park</strong> (<code>buena-park.*</code>) &mdash; City Council.</li>
+        <li><strong>Fountain Valley</strong> (<code>fountain-valley.*</code>) &mdash; City Council.</li>
+        <li><strong>La Habra</strong> (<code>la-habra.*</code>) &mdash; City Council.</li>
+        <li><strong>Laguna Niguel</strong> (<code>laguna-niguel.*</code>) &mdash; City Council.</li>
+        <li><strong>Newport Beach</strong> (<code>newport-beach.*</code>) &mdash; City Council.</li>
+        <li><strong>San Juan Capistrano</strong> (<code>san-juan-capistrano.*</code>) &mdash; City Council.</li>
+        <li><strong>Santa Ana</strong> (<code>santa-ana.*</code>) &mdash; City Council.</li>
+        <li><strong>Seal Beach</strong> (<code>seal-beach.*</code>) &mdash; City Council.</li>
+        <li><strong>Stanton</strong> (<code>stanton.*</code>) &mdash; City Council.</li>
+        <li><strong>Villa Park</strong> (<code>villa-park.*</code>) &mdash; City Council.</li>
+        <li><strong>Costa Mesa</strong> (<code>costa-mesa.*</code>) &mdash; City Council.</li>
+        <li><strong>Cypress</strong> (<code>cypress.*</code>) &mdash; City Council.</li>
+        <li><strong>Dana Point</strong> (<code>dana-point.*</code>) &mdash; City Council.</li>
+        <li><strong>Fullerton</strong> (<code>fullerton.*</code>) &mdash; City Council.</li>
+        <li><strong>Garden Grove</strong> (<code>gardengrove.*</code>) &mdash; City Council.</li>
+        <li><strong>Huntington Beach</strong> (<code>huntington-beach.*</code>) &mdash; City Council.</li>
+        <li><strong>Irvine</strong> (<code>irvine.*</code>) &mdash; City Council.</li>
+        <li><strong>La Palma</strong> (<code>la-palma.*</code>) &mdash; City Council.</li>
+        <li><strong>Laguna Beach</strong> (<code>laguna-beach.*</code>) &mdash; City Council.</li>
+        <li><strong>Laguna Hills</strong> (<code>laguna-hills.*</code>) &mdash; City Council.</li>
+        <li><strong>Laguna Woods</strong> (<code>laguna-woods.*</code>) &mdash; City Council.</li>
+        <li><strong>Lake Forest</strong> (<code>lake-forest.*</code>) &mdash; City Council.</li>
+        <li><strong>Los Alamitos</strong> (<code>los-alamitos.*</code>) &mdash; City Council.</li>
+        <li><strong>Mission Viejo</strong> (<code>mission-viejo.*</code>) &mdash; City Council.</li>
+        <li><strong>Orange</strong> (<code>city-of-orange.*</code>) &mdash; City Council.</li>
+        <li><strong>Placentia</strong> (<code>placentia.*</code>) &mdash; City Council.</li>
+        <li><strong>Rancho Santa Margarita</strong> (<code>rancho-santa-margarita.*</code>) &mdash; City Council.</li>
+        <li><strong>San Clemente</strong> (<code>san-clemente.*</code>) &mdash; City Council.</li>
+        <li><strong>Tustin</strong> (<code>tustin.*</code>) &mdash; City Council.</li>
+        <li><strong>Westminster</strong> (<code>westminster.*</code>) &mdash; City Council.</li>
+        <li><strong>Yorba Linda</strong> (<code>yorba-linda.*</code>) &mdash; City Council.</li>
+    </ul>
+    <p>The portal serves all 34 Orange County city councils from 2020-01-01 to 2026-12-31.</p>
+    <p><a href="/api/catalog"><code>/api/catalog</code></a> is the live version of this list, with counts and dates per body.</p>
+</body>
+</html>

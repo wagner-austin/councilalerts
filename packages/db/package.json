@@ -1,0 +1,20 @@
+{
+  "name": "@councilalerts/db",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@councilalerts/shared": "*",
+    "pg": "8.23.0"
+  }
+}

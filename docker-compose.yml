@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16-bookworm@sha256:074426f828739ebf16d1f67451d784117337662be1b699f255346cfbfbb7f281
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-councilalerts}
+      POSTGRES_USER: ${POSTGRES_USER:-councilalerts}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./schema/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  archive-api:
+    build:
+      context: .
+      dockerfile: packages/archive-web/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ARCHIVE_DATABASE_URL: postgres://${POSTGRES_USER:-councilalerts}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-councilalerts}
+      SITE_ORIGIN: ${SITE_ORIGIN:?SITE_ORIGIN must be set}
+      HOST: 0.0.0.0
+      PORT: "8000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  search:
+    build:
+      context: packages/search
+      dockerfile: Dockerfile
+    depends_on:
+      archive-api:
+        condition: service_healthy
+    environment:
+      SITE_ORIGIN: ${SITE_ORIGIN:?SITE_ORIGIN must be set}
+    ports:
+      - "${SEARCH_PORT:-8080}:80"
+
+  watcher:
+    build:
+      context: .
+      dockerfile: packages/watcher/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-councilalerts}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-councilalerts}
+      EXTRACT_API_URL: ${EXTRACT_API_URL:-}
+      TRANSCRIBE_API_URL: ${TRANSCRIBE_API_URL:-}
+      EXTRACT_OCR_URL: ${EXTRACT_OCR_URL:-}
+      POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-300000}
+
+volumes:
+  postgres_data:

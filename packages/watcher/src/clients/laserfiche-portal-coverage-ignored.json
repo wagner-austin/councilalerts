@@ -1,0 +1,19 @@
+{
+  "ignored": [
+    {
+      "urlPattern": "https://portal.laserfiche.com/Portal/GeneratePDF10.aspx",
+      "method": "POST",
+      "reason": "Starts the portal's render of a scanned document to a PDF. The typed client links a scan by its DocView.aspx viewer URL and fetches no document; doc-extract-api's laserfiche_fetch module drives the render when it extracts that URL, and its tests pin this route."
+    },
+    {
+      "urlPattern": "https://portal.laserfiche.com/Portal/DocumentService.aspx/PDFTransition",
+      "method": "POST",
+      "reason": "Polls the portal's render of a scanned document. Driven by doc-extract-api's laserfiche_fetch module, not the typed client, which only links the viewer."
+    },
+    {
+      "urlPattern": "https://portal.laserfiche.com/Portal/PDF10/{key}/{entryId}",
+      "method": "GET",
+      "reason": "Serves the PDF a render produced. Read by doc-extract-api's laserfiche_fetch module, not the typed client, which only links the viewer."
+    }
+  ]
+}

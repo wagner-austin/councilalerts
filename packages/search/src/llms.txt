@@ -1,0 +1,405 @@
+# Council Alerts
+
+> Public document search API over Orange County
+> city council meeting records (all 34 cities). Meeting agendas,
+> minutes, transcripts, staff reports, and attachments are indexed
+> full-text + semantic.
+> Coverage runs from 2020-01-01 to 2026-12-31 for every city council: a document
+> whose meeting date is earlier, or that has no meeting date, is not
+> served.
+> Canonical host: ${SITE_ORIGIN}
+
+## AI agents: use the /ai URL
+
+The recommended entry point for AI agents (Claude, ChatGPT, any tool
+without JavaScript execution) is:
+
+```
+${SITE_ORIGIN}/ai?q=YOUR+QUERY
+```
+
+That URL returns a fully rendered HTML page on the first request —
+no JavaScript needed, no follow-up fetches, no URL-whitelist hops.
+
+Note the `/ai` path. The site root (`/?q=…`) serves an interactive
+JavaScript application intended for human browsers; fetching it
+without a JavaScript runtime returns an empty shell.
+Every result carries title, jurisdiction, body, doc type, meeting
+date, snippet, and source link inline as semantic HTML
+(`<article class="result">` → `<h2 class="result-title">` etc.).
+
+Substitute your own query into `q=YOUR+QUERY`. Do not fetch the
+example URLs verbatim; your tool's response cache may key on URL
+path alone and return a stale example payload.
+
+For machine-readable JSON, use `/api/search` instead — same backend,
+same fields, different presentation:
+
+## Endpoints
+
+All endpoints are unauthenticated. Public GET endpoints send
+`Access-Control-Allow-Origin: *` (`Access-Control-Allow-Methods: GET, OPTIONS`,
+`Access-Control-Allow-Headers: Content-Type`) with no
+`Access-Control-Allow-Credentials` header. Successful JSON responses on
+`/api/search` and `/api/catalog` carry
+`Cache-Control: public, max-age=300`; error responses carry
+`Cache-Control: no-store`.
+
+### `GET /api/catalog` (JSON): what the portal holds
+
+Start here to learn what can be searched. Every published agency
+(`jurisdiction`), every body under it, and every document type,
+with document counts, the earliest and latest meeting dates, and
+when each was last updated. `floorDate` is the earliest meeting date
+the portal serves; every count and every search holds only documents
+dated on or after it. Each
+agency carries its `kind` (`city`, `water`, `school`, `sanitation`,
+`fire`, `other-district`) and its date range across all its bodies,
+and `kinds` lists the kinds present, in display order, with their
+headings. The slugs in this response are the exact values the `jurisdiction=`,
+`body=` and `type=` filters below accept, and a body listed with
+zero documents is covered but not yet holding anything. A document
+type's count is what its filtered listing returns, so a document
+filed under two bodies (a joint meeting's packet) is in both bodies'
+counts; the agency and overall totals count each document once.
+
+Response shape (`application/json`, cacheable for five minutes):
+
+```json
+{
+  "floorDate": "2020-01-01",
+  "documents": 45771,
+  "kinds": [
+    { "kind": "city", "kindLabel": "Cities" },
+    { "kind": "water", "kindLabel": "Water districts" }
+  ],
+  "jurisdictions": [
+    {
+      "jurisdiction": "irvine",
+      "jurisdictionLabel": "Irvine",
+      "kind": "city",
+      "basis": "City of Irvine — City Council agendas, minutes, reports and meeting records published by the city's own Granicus and OnBase agenda portals. ...",
+      "documents": 36000,
+      "oldestMeetingDate": "2020-01-14",
+      "newestMeetingDate": "2026-09-25",
+      "lastIngestedAt": "2026-09-25T01:15:20Z",
+      "bodies": [
+        {
+          "body": "council",
+          "bodyLabel": "Council",
+          "documents": 10694,
+          "oldestMeetingDate": "2020-01-14",
+          "newestMeetingDate": "2026-09-22",
+          "lastIngestedAt": "2026-09-25T01:15:20Z",
+          "categories": [
+            {
+              "category": "irvine.council.agenda",
+              "docType": "agenda",
+              "docTypeLabel": "Agenda",
+              "documents": 630,
+              "oldestMeetingDate": "2020-01-14",
+              "newestMeetingDate": "2026-09-22",
+              "lastIngestedAt": "2026-09-23T04:00:00Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+### `GET /ai?q=QUERY` (HTML, recommended for AI)
+
+Server-rendered HTML page. Self-contained: inline CSS, no
+JavaScript, no external assets. Returns the same results the JSON
+endpoint would, and accepts the same filters.
+
+### `GET /api/search?q=QUERY` (JSON, recommended for code)
+
+Hybrid keyword + semantic search across every indexed document.
+
+Query parameters:
+- `q`: natural-language or keyword query. Required unless at least
+  one filter below is given; with filters and no `q` the response is
+  a listing of that filter's documents, newest meeting first.
+- `jurisdiction` (optional): one or more agency slugs from the
+  catalog, separated by commas (e.g. `irvine`, or
+  `irvine,anaheim,santa-ana`). Omit it to search every agency.
+- `body` (optional): body slug from the catalog
+  (e.g. `council`, `council`). Combine with
+  `jurisdiction`: body slugs repeat across agencies.
+- `type` (optional): document type slug from the catalog
+  (e.g. `agenda`, `minutes`, `transcript`, `attachment`).
+- `date` (optional): `YYYY-MM-DD` meeting date. Documents with no
+  meeting date (ordinances, standalone fiscal documents) never match
+  a date filter; the catalog reports how many there are per type.
+- `sort` (optional): `relevance` or `date`. `date` lists the newest
+  1,000 matching documents, newest meeting first, grouped by meeting.
+  Omit it for relevance, unless `q` carries `latest`, `newest`,
+  `recent` or `last`, which ask for date order and are not searched
+  for themselves; `q=latest` alone lists the newest documents.
+- `limit` (optional, default 20, max 50): how many groups (meetings)
+  a page holds.
+- `offset` (optional, default 0): the index of the page's first group.
+
+Words such as an agency name, a body name, a document type or a date
+inside `q` are also recognised as filters. Agency and date filters always
+remain applied. An inferred body or document type that matches nothing may
+be searched as words instead; `relaxedFacets` names only those relaxed terms.
+`coverageNotice` explains an agency unavailable on this portal, or is null
+when the requested agencies are published.
+
+Response shape (`application/json`):
+
+```json
+{
+  "groups": [
+    {
+      "meeting": {
+        "meetingId": 7575,
+        "date": "2026-06-09",
+        "meetingType": "regular",
+        "meetingName": "City Council Regular Meeting",
+        "jurisdiction": "irvine",
+        "body": "council",
+        "agendaUrl": "https://granicus.com/MetaViewer.php?meta_id=99",
+        "videoUrl": null,
+        "jurisdictionLabel": "Irvine",
+        "bodyLabel": "Council",
+        "meetingTypeLabel": "Regular meeting"
+      },
+      "matchCount": 4,
+      "moreMatches": 3,
+      "matches": [
+    {
+      "title": "Irvine Council — June 9th, 2026 — Item 6.4: CalPERS Discussion",
+      "heading": "CalPERS Discussion",
+      "agendaItem": "6.4",
+      "documentId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "pageNumber": 12,
+      "snippet": "... <<matched>> phrase shown in context ...",
+      "rank": 0.0346,
+      "category": "irvine.council.attachment",
+      "source": "https://granicus.com/MetaViewer.php?meta_id=12345",
+      "firstPageTimestamp": "00:38:41",
+      "deepLinkSeconds": 2428,
+      "meetingDate": "2026-06-09",
+      "meetingAgendaUrl": "https://granicus.com/MetaViewer.php?meta_id=99",
+      "meetings": [
+        {
+          "meetingId": 7575,
+          "date": "2026-06-09",
+          "meetingType": "regular",
+          "meetingName": "City Council Regular Meeting",
+          "jurisdiction": "irvine",
+          "body": "council",
+          "role": "attachment",
+          "agendaItem": { "id": 120334, "number": "6.4", "title": "CalPERS Discussion" },
+          "agendaUrl": "https://granicus.com/MetaViewer.php?meta_id=99",
+          "videoUrl": null
+        }
+      ],
+      "items": [{ "id": 120334, "number": "6.4", "title": "CalPERS Discussion" }],
+      "matchingPages": [12, 14, 15],
+      "matchingPageCount": 3,
+      "jurisdictionLabel": "Irvine",
+      "bodyLabel": "Council",
+      "docTypeLabel": "Attachment",
+      "alsoFiledUnder": []
+    }
+      ]
+    }
+  ],
+  "totalGroups": 19,
+  "totalMatches": 42,
+  "matchingDocuments": 368,
+  "matchingJurisdictions": 7,
+  "sort": "relevance",
+  "wordsTooCommon": false,
+  "coverageNotice": null,
+  "offset": 0,
+  "limit": 20,
+  "relaxedFacets": []
+}
+```
+
+Results come grouped by meeting: each group is one published meeting
+and the matching documents it holds, best first, and a document bound
+to no meeting is a group of its own. A document linked to several
+meetings is placed once: under the meeting it records (minutes, a
+transcript) or belongs to, before a later meeting it is attached to.
+
+Field notes for AI consumers:
+- `groups`: the page's groups, in relevance or date order.
+- `meeting`: the group's meeting, as in `meetings` below, with
+  `jurisdictionLabel`, `bodyLabel` and `meetingTypeLabel` (e.g.
+  `Special meeting`) to display, or `null` for a document bound to
+  no meeting. Two meetings of one body on one day are two groups.
+- `matchCount`: how many matching documents the group holds.
+- `moreMatches`: how many of them the group does not show: it shows
+  at most 3, the best first. Words in `q` or a `type` filter choose
+  which of a meeting's documents are shown.
+- `matches`: the documents shown, each with the fields below.
+- `title`: the document's whole title, as stored. An agenda
+  attachment's opens with its agency, body and meeting date.
+- `heading`: what the document is: an attachment's own label,
+  without the agency, body and date the label fields carry, and
+  otherwise the whole `title`.
+- `agendaItem`: the agenda item the title names beside its label
+  (`6.4`), or `null`.
+- `snippet`: the matched passage, matched words marked
+  `<<word>>`. The extracted text's line wraps are joined; paragraph
+  breaks, transcript timestamps, `Label:` lines, list items and
+  headings keep their own lines.
+- `source`: original document URL (PDF or Granicus video page).
+  Use this for citations and follow-up fetches. Every published
+  document carries one.
+- `meetingDate`: `YYYY-MM-DD` of the parent meeting, or `null`
+  for vault PDFs and standalone fiscal documents.
+- `meetingAgendaUrl`: the agenda of the meeting on `meetingDate`,
+  taken from the first entry of `meetings` on that date that
+  carries an `agendaUrl`, or `null` when none does.
+- `meetings`: every published meeting the document is linked to,
+  oldest first. `role` says how: `agenda`, `minutes`, `transcript`,
+  or `attachment`, and an attachment names the `agendaItem` it is
+  filed under (its `number` is `null` when the agenda prints none).
+  Minutes are often also attached to the later meeting that
+  approved them, so one document can name two meetings, and one
+  attachment can sit under two items of a meeting. `meetingId` is
+  an internal key that changes when duplicate meetings are merged:
+  group by it within one response, never store it. Empty when the
+  document is bound to no meeting.
+- `deepLinkSeconds`: transcript matches carry a precise
+  spoken-position offset; appending `?t=<seconds>s` to a YouTube
+  `source` URL jumps to the moment of the match.
+- `jurisdictionLabel` / `bodyLabel` / `docTypeLabel`: human
+  display strings resolved from the category slug; safe to print
+  verbatim.
+- `alsoFiledUnder`: the other bodies the same document is filed
+  under. A joint meeting's packet is one document under two bodies,
+  and a `body=` filter finds it through either, so a result whose
+  own labels name a different body from the one you filtered on is
+  explained here. Empty for the ordinary single-body document.
+- `items`: the agenda items of the group's meeting the document is
+  filed under, each with its `id`, its `number` (`null` when the
+  agenda prints none) and its `title`. Empty when it is filed under
+  none of them, as a meeting's own agenda and minutes are.
+- `matchingPages`: the document's matching pages, in page order, at
+  most 20; `matchingPageCount` is how many there are in all.
+- `totalGroups`: the groups you can page through.
+- `totalMatches`: the documents those groups hold. In relevance order
+  they are the best-ranked candidates, and in date order the newest
+  1,000, so it can be smaller than `matchingDocuments`.
+- `matchingDocuments`: every document with a page matching the query.
+- `matchingJurisdictions`: how many agencies those documents are
+  filed under, counting only the filings your filters admit. A
+  document first filed under another city and also filed under the
+  one city you selected counts that selected city alone, while its
+  `jurisdictionLabel` still names where it was first filed.
+- `sort`: the order the results are in, `relevance` or `date`.
+- `wordsTooCommon`: `true` when nothing was found because every word
+  of `q` is too common to search on (English stopwords such as `most`
+  or `the`); try more specific words.
+- `relaxedFacets`: non-empty when the results answer a wider
+  question than the one asked (see above).
+
+Snippet highlighting uses `<<…>>` markers (not `<mark>`).
+
+### `GET /api/documents/{id}/pages?offset=N&limit=M`
+
+Read pages from a specific document, identified by the `documentId`
+returned by `/api/search`. Use this when a search hit's snippet
+isn't enough context; page through to `total` for the whole
+document (a two-hour transcript is a few hundred pages).
+
+Query parameters:
+- `offset` (default 0): first page to return.
+- `limit` (default 10, max 20): number of pages to return.
+
+Response shape:
+
+```json
+{
+  "document": {
+    "id": "...",
+    "title": "...",
+    "source": "...",
+    "pageCount": 150,
+    "category": "...",
+    "meetingDate": "2026-06-09"
+  },
+  "pages": [
+    {"pageNumber": 12, "content": "Full plain-text content of page 12..."}
+  ],
+  "total": 150,
+  "offset": 11,
+  "limit": 5
+}
+```
+
+## Worked example
+
+To answer "what was discussed at the Irvine City Council meeting on
+June 9, 2026?":
+
+1. `GET /api/search?jurisdiction=irvine&body=council&date=2026-06-09`
+   which answers that meeting as one group: its agenda, its
+   recording and its first documents, with `moreMatches` counting the
+   rest. Add `type=minutes`, `type=transcript` or words to `q` to
+   reach a particular one.
+2. For each interesting match, follow `source` for the original PDF
+   or video, or `GET /api/documents/{documentId}/pages?offset=N` for
+   the raw page text.
+3. Cite `source` (or the group's `meeting.agendaUrl` for the broader
+   meeting context) when summarising.
+
+## Coverage
+
+Currently indexed jurisdictions (label → category prefix):
+
+- Aliso Viejo (`aliso-viejo.`) — City Council.
+- Anaheim (`anaheim.`) — City Council.
+- Brea (`brea.`) — City Council.
+- Buena Park (`buena-park.`) — City Council.
+- Fountain Valley (`fountain-valley.`) — City Council.
+- La Habra (`la-habra.`) — City Council.
+- Laguna Niguel (`laguna-niguel.`) — City Council.
+- Newport Beach (`newport-beach.`) — City Council.
+- San Juan Capistrano (`san-juan-capistrano.`) — City Council.
+- Santa Ana (`santa-ana.`) — City Council.
+- Seal Beach (`seal-beach.`) — City Council.
+- Stanton (`stanton.`) — City Council.
+- Villa Park (`villa-park.`) — City Council.
+- Costa Mesa (`costa-mesa.`) — City Council.
+- Cypress (`cypress.`) — City Council.
+- Dana Point (`dana-point.`) — City Council.
+- Fullerton (`fullerton.`) — City Council.
+- Garden Grove (`gardengrove.`) — City Council.
+- Huntington Beach (`huntington-beach.`) — City Council.
+- Irvine (`irvine.`) — City Council.
+- La Palma (`la-palma.`) — City Council.
+- Laguna Beach (`laguna-beach.`) — City Council.
+- Laguna Hills (`laguna-hills.`) — City Council.
+- Laguna Woods (`laguna-woods.`) — City Council.
+- Lake Forest (`lake-forest.`) — City Council.
+- Los Alamitos (`los-alamitos.`) — City Council.
+- Mission Viejo (`mission-viejo.`) — City Council.
+- Orange (`city-of-orange.`) — City Council.
+- Placentia (`placentia.`) — City Council.
+- Rancho Santa Margarita (`rancho-santa-margarita.`) — City Council.
+- San Clemente (`san-clemente.`) — City Council.
+- Tustin (`tustin.`) — City Council.
+- Westminster (`westminster.`) — City Council.
+- Yorba Linda (`yorba-linda.`) — City Council.
+
+The portal serves all 34 Orange County city councils from 2020-01-01 to 2026-12-31.
+
+`GET /api/catalog` is the live version of this list, with counts and
+dates per body; this section names the agencies, the catalog says
+what each one holds today.
+
+## Human-readable docs
+
+For a more browsable reference with `curl` examples:
+${SITE_ORIGIN}/api/docs

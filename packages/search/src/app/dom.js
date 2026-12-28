@@ -1,0 +1,14 @@
+export const queryInput = document.getElementById("query");
+export const searchBtn = document.getElementById("search-btn");
+export const resultsDiv = document.getElementById("results");
+export const catalogDiv = document.getElementById("catalog");
+export const documentDiv = document.getElementById("document");
+export const agencyFieldLabel = document.getElementById("agency-field-label");
+export const agencyPicker = document.getElementById("agency-picker");
+export const agencyPickerLabel = document.getElementById("agency-picker-label");
+export const agencyPanel = document.getElementById("agency-panel");
+export const bodyField = document.getElementById("body-field");
+export const bodySelect = document.getElementById("filter-body");
+export const sortSelect = document.getElementById("filter-sort");
+export const clearFiltersBtn = document.getElementById("clear-filters");
+export const homeLink = document.getElementById("home-link");

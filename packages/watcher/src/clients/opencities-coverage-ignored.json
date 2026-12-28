@@ -1,0 +1,9 @@
+{
+  "ignored": [
+    {
+      "urlPattern": "https://www.danapoint.org/files/assets/{file}",
+      "method": "GET",
+      "reason": "A meeting's agenda, minutes and notices, served at the URLs its meeting page links. The typed client reads an agenda by the URL the page gives it (readAgenda) and never builds one."
+    }
+  ]
+}

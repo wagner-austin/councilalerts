@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Council Alerts</title>
+    <meta name="description" content="Search Orange County city council agendas, minutes, transcripts, and staff reports from 2020 to 2026.">
+    <link rel="canonical" href="${SITE_ORIGIN}/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Council Alerts">
+    <meta property="og:title" content="Council Alerts">
+    <meta property="og:description" content="Search Orange County city council agendas, minutes, transcripts, and staff reports from 2020 to 2026.">
+    <meta property="og:url" content="${SITE_ORIGIN}/">
+    <meta property="og:image" content="${SITE_ORIGIN}/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Council Alerts — Orange County city council agendas, minutes, transcripts, and staff reports">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Council Alerts">
+    <meta name="twitter:description" content="Search Orange County city council agendas, minutes, transcripts, and staff reports from 2020 to 2026.">
+    <meta name="twitter:url" content="${SITE_ORIGIN}/">
+    <meta name="twitter:image" content="${SITE_ORIGIN}/og-image.png">
+    <meta name="twitter:image:alt" content="Council Alerts — Orange County city council agendas, minutes, transcripts, and staff reports">
+
+    <link rel="stylesheet" href="/app/portal.css?v=1f60e7291cf915e0">
+    <link rel="stylesheet" href="/app/responsive.css?v=acb921a89d69243d">
+    <link rel="stylesheet" href="/app/meeting-card.css?v=3e050ce62aa70a65">
+    <!-- app asset versions -->
+    <script type="importmap">{
+  "imports": {
+    "/app/agencies.js": "/app/agencies.js?v=7c94104b5e583789",
+    "/app/catalog.js": "/app/catalog.js?v=9c06fcc3d8f23199",
+    "/app/document.js": "/app/document.js?v=3dc745553b8f8e30",
+    "/app/dom.js": "/app/dom.js?v=04788d94c8f53760",
+    "/app/filters.js": "/app/filters.js?v=253b81dd9609bfad",
+    "/app/format.js": "/app/format.js?v=447cc317d372171a",
+    "/app/links.js": "/app/links.js?v=a953cb3da1acc015",
+    "/app/main.js": "/app/main.js?v=2e6cde1246d283cd",
+    "/app/meeting-card.js": "/app/meeting-card.js?v=7f74c9850af12f94",
+    "/app/results.js": "/app/results.js?v=7cfec5c211b8e210",
+    "/app/search.js": "/app/search.js?v=d1e695a5b1644130",
+    "/app/state.js": "/app/state.js?v=4577521f00ed4a75",
+    "/app/viewer.js": "/app/viewer.js?v=577926ccd49e4ea2"
+  }
+}</script>
+    <!-- end app asset versions -->
+    <script type="module" src="/app/main.js?v=2e6cde1246d283cd"></script>
+</head>
+<body>
+    <div class="landing" id="landing">
+        <h1><a id="home-link" href="/">Council Alerts</a></h1>
+        <p class="subtitle">Public meeting documents, agendas, minutes, transcripts and staff reports</p>
+        <div class="search-box">
+            <input type="text" id="query" aria-label="Search documents" placeholder="Search documents...">
+            <button id="search-btn">Search</button>
+        </div>
+        <div class="filter-bar" id="filter-bar">
+            <div class="filter-field">
+
+                <span id="agency-field-label" class="filter-label">Cities</span>
+                <details class="picker" id="agency-picker">
+                    <summary id="agency-picker-label" aria-describedby="agency-field-label">All cities</summary>
+                    <div class="picker-panel" id="agency-panel"></div>
+                </details>
+            </div>
+            <div class="filter-field">
+                <label for="filter-sort">Sort</label>
+                <select id="filter-sort">
+                    <option value="">Most relevant</option>
+                    <option value="date">Newest first</option>
+                </select>
+            </div>
+            <div class="filter-field" id="body-field" hidden>
+                <label for="filter-body">Meeting body</label>
+                <select id="filter-body"><option value="">All bodies</option></select>
+            </div>
+            <button id="clear-filters" class="link-button" type="button">Clear filters</button>
+        </div>
+    </div>
+    <div id="catalog"></div>
+    <div id="results"></div>
+    <div id="document"></div>
+    <footer class="footer">
+        <a href="/api/docs">API docs</a>
+        &middot; <a href="/llms.txt">llms.txt</a>
+        &middot; <a href="/api/catalog">Catalog (JSON)</a>
+    </footer>
+</body>
+</html>
