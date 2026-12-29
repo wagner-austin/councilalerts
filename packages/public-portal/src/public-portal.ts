@@ -1,7 +1,8 @@
-import { SCORECARD_FLOOR_DATE } from "@councilalerts/civic-sources";
 import { CategorySlug } from "@councilalerts/shared";
 import { PUBLIC_PORTAL_JURISDICTIONS } from "@councilalerts/shared";
 import { isPublishedBody } from "./public-portal-bodies.js";
+
+export const SCORECARD_FLOOR_DATE: string = "2020-01-01";
 
 export const PUBLIC_PORTAL_WITHHELD_CATEGORIES: readonly string[] = [
   "irvine.council.memo",

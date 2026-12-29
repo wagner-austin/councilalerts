@@ -160,10 +160,7 @@ async function bootTestServer(
 }> {
   const logs: unknown[][] = [];
   const { pool, executedSql } = makeFixturePool(extraHandler);
-  const reads = createArchiveReads(
-    () => pool,
-    async () => undefined,
-    (...args) => logs.push([...args]),
+  const reads = createArchiveReads(() => pool, (...args) => logs.push([...args]),
   );
   const running = await startArchiveServer({ host: "127.0.0.1", port: 0 }, reads, options);
   openServers.push(running);
@@ -423,7 +420,7 @@ describe("archive-web authless read-only /public/mcp endpoint", () => {
     expect(JSON.stringify(logs)).not.toContain(secretQuery);
 
     const { pool } = makeFixturePool();
-    const reads = createArchiveReads(() => pool, async () => undefined, () => undefined);
+    const reads = createArchiveReads(() => pool, () => undefined);
     const directServer = http.createServer((req, res) => {
       void handleArchiveMcpRequest(req, res, reads);
     });

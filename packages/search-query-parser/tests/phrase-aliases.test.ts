@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { _execAndDecode3, parseSearchQuery } from "../src/index.js";
 import { joinIsoDate, MONTH_NAMES } from "@councilalerts/shared";
-import { SOURCE_REGISTRY } from "@councilalerts/civic-sources";
+import { PUBLIC_PORTAL_CATEGORY_SLUGS } from "@councilalerts/public-portal";
+
+const REGISTERED_BODIES = [...new Map(PUBLIC_PORTAL_CATEGORY_SLUGS.map((s) => { const [jurisdiction, body] = s.split("."); return [`${jurisdiction}.${body}`, { jurisdiction, body }]; })).values()];
 import type { Fixture } from "./_harness.js";
 
 const BODY_PHRASE_FIXTURES: readonly Fixture[] = [
@@ -100,7 +102,7 @@ describe("parseSearchQuery — jurisdiction phrase aliases", () => {
 });
 
 describe("parseSearchQuery — every SOURCE_REGISTRY body is recognized", () => {
-  for (const body of SOURCE_REGISTRY) {
+  for (const body of REGISTERED_BODIES) {
     const slugSpaced = body.body.replaceAll("-", " ");
     const expectedPattern = `%.${body.body}.%`;
     it(`"${slugSpaced}" -> bodyPattern=${expectedPattern} (jurisdiction ${body.jurisdiction})`, () => {
@@ -110,7 +112,7 @@ describe("parseSearchQuery — every SOURCE_REGISTRY body is recognized", () => 
   }
 
   it("the registry has at least one body (smoke test)", () => {
-    expect(SOURCE_REGISTRY.length).toBeGreaterThan(0);
+    expect(REGISTERED_BODIES.length).toBeGreaterThan(0);
   });
 });
 

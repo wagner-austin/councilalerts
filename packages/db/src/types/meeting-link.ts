@@ -1,4 +1,4 @@
-import { MeetingType, requireMeetingType } from "@councilalerts/civic-sources";
+import { MeetingType } from "@councilalerts/public-portal";
 import {
   requireArrayOf,
   requireMember,
@@ -98,7 +98,7 @@ export function decodeMeetingSummary(value: unknown, field: string): MeetingSumm
   return {
     meetingId: requireId(raw["meetingId"], `${field}.meetingId`),
     date: requireIsoDate(raw["date"], `${field}.date`),
-    meetingType: requireMeetingType(raw["meetingType"], `${field}.meetingType`),
+    meetingType: requireMember(raw["meetingType"], `${field}.meetingType`, MeetingType),
     meetingName: requireString(raw["meetingName"], `${field}.meetingName`),
     jurisdiction: requireString(raw["jurisdiction"], `${field}.jurisdiction`),
     body: requireString(raw["body"], `${field}.body`),

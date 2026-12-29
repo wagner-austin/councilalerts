@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SOURCE_REGISTRY, scorecardJurisdictions } from "@councilalerts/civic-sources";
+import { PUBLIC_PORTAL_JURISDICTIONS } from "@councilalerts/shared";
 import { resolveCategoryLabels } from "@councilalerts/shared";
 import { handlePublicSearch } from "../../src/public-search.js";
 import { buildFakeHooks, productionDeadline, searchParams } from "./_harness.js";
 
 describe("public search city scope", () => {
-  it.each(scorecardJurisdictions(SOURCE_REGISTRY))("never widens %s into another city", async (city) => {
+  it.each(PUBLIC_PORTAL_JURISDICTIONS)("never widens %s into another city", async (city) => {
     const label = resolveCategoryLabels(`${city}.council.agenda`).jurisdictionLabel;
     const { hooks, calls } = buildFakeHooks({ searchResults: [], searchTotal: 0 });
     const outcome = await handlePublicSearch(hooks, productionDeadline(), searchParams({

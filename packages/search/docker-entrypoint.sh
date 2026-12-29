@@ -41,6 +41,23 @@ for tmpl in index.html api-docs.html llms.txt; do
 done
 cp "${NGINX_TEMPLATE}" "${NGINX_CONF}"
 
+if [ -n "${REDIRECT_HOSTS:-}" ]; then
+  case "${REDIRECT_HOSTS}" in
+    *";"*|*"{"*|*"}"*|*\"*|*\'*)
+      echo "REDIRECT_HOSTS_INVALID: REDIRECT_HOSTS contains invalid characters" >&2
+      exit 1
+      ;;
+  esac
+  cat >> "${NGINX_CONF}" <<EOF
+
+server {
+    listen 80;
+    server_name ${REDIRECT_HOSTS};
+    return 301 ${SITE_ORIGIN}\$request_uri;
+}
+EOF
+fi
+
 if [ "${ENTRYPOINT_RENDER_ONLY:-0}" = "1" ]; then
   exit 0
 fi

@@ -4,7 +4,9 @@ export {
   isWithinPublicPortalWindow,
   PUBLIC_PORTAL_CATEGORY_SLUGS,
   PUBLIC_PORTAL_WITHHELD_CATEGORIES,
+  SCORECARD_FLOOR_DATE,
 } from "./public-portal.js";
+export { MeetingType } from "./meeting-type.js";
 
 export {
   findBodyClassificationFaults,

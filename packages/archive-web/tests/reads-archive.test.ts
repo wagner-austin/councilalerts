@@ -5,7 +5,6 @@ import {
   startPublicSearchDeadline,
 } from "@councilalerts/public-search-core";
 import {
-  ARCHIVE_HNSW_EF_SEARCH,
   createArchiveReads,
 } from "../src/reads-archive.js";
 import type {
@@ -75,7 +74,7 @@ class RecordingArchivePool implements ArchiveQueryPool {
 }
 
 describe("createArchiveReads", () => {
-  it("wraps archive_search in BEGIN, statement_timeout, SET LOCAL hnsw.ef_search = 200, and COMMIT", async () => {
+  it("wraps archive_search in BEGIN, statement_timeout, and COMMIT", async () => {
     const pool = new RecordingArchivePool(async (text) => {
       if (text.includes("archive_search(")) {
         return {
@@ -109,13 +108,12 @@ describe("createArchiveReads", () => {
 
     const reads = createArchiveReads(
       () => pool,
-      async () => "[0,1]",
       () => undefined,
     );
     const result = await reads.searchPublicPool(
       reads.getPool(),
       "budget",
-      "[0,1]",
+      undefined,
       10,
       0,
       "2026-05-12",
@@ -136,13 +134,11 @@ describe("createArchiveReads", () => {
     expect(client?.statements.map((s) => s.text)).toEqual([
       "BEGIN",
       "SELECT set_config('statement_timeout', $1, TRUE)",
-      `SET LOCAL hnsw.ef_search = ${String(ARCHIVE_HNSW_EF_SEARCH)}`,
-      "SELECT * FROM archive_search($1, $2::halfvec(384), $3, $4, $5::date, $6, $7::text[], $8, $9::text[], $10)",
+      "SELECT * FROM archive_search($1, $2, $3, $4::date, $5, $6::text[], $7, $8::text[], $9)",
       "COMMIT",
     ]);
-    expect(client?.statements[3]?.values).toEqual([
+    expect(client?.statements[2]?.values).toEqual([
       "budget",
-      "[0,1]",
       10,
       0,
       "2026-05-12",
@@ -165,7 +161,6 @@ describe("createArchiveReads", () => {
 
     const reads = createArchiveReads(
       () => pool,
-      async () => undefined,
       () => undefined,
     );
     await expect(
@@ -188,8 +183,7 @@ describe("createArchiveReads", () => {
 
     const client = pool.clients[0];
     expect(client?.released).toBe(1);
-    expect(client?.statements[3]?.values?.slice(1, 8)).toEqual([
-      null,
+    expect(client?.statements[2]?.values?.slice(1, 7)).toEqual([
       10,
       0,
       null,
@@ -208,7 +202,6 @@ describe("createArchiveReads", () => {
     });
     const readsA = createArchiveReads(
       () => beginFailPool,
-      async () => undefined,
       (...args) => logs.push([...args]),
     );
     await expect(
@@ -240,7 +233,6 @@ describe("createArchiveReads", () => {
     });
     const readsB = createArchiveReads(
       () => rollbackFailPool,
-      async () => undefined,
       (...args) => logs.push([...args]),
     );
     await expect(
@@ -268,7 +260,6 @@ describe("createArchiveReads", () => {
     });
     const readsC = createArchiveReads(
       () => plainErrPool,
-      async () => undefined,
       () => undefined,
     );
     await expect(
@@ -375,7 +366,6 @@ describe("createArchiveReads", () => {
 
     const reads = createArchiveReads(
       () => pool,
-      async () => undefined,
       () => undefined,
     );
 

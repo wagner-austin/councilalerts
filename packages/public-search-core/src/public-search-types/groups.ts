@@ -1,4 +1,4 @@
-import { MeetingType } from "@councilalerts/civic-sources";
+import { MeetingType } from "@councilalerts/public-portal";
 import { resolveCategoryLabels } from "@councilalerts/shared";
 import type { MeetingLink, MeetingLinkAgendaItem, MeetingSummary, PublicSearchMatch } from "@councilalerts/db";
 

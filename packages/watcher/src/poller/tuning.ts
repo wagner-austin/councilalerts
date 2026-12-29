@@ -1,3 +1,0 @@
-export const POLL_TICK_CONCURRENCY = 8;
-
-export const REAP_STUCK_THRESHOLD_MINUTES = 90;

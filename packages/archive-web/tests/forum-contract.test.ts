@@ -203,10 +203,10 @@ describe("CivicForum search wire contract", () => {
     expect(res.status).toBe(200);
     expect(capturedParams).toHaveLength(1);
     expect(capturedParams[0]?.[0]).toBe(expectedTsquery);
-    expect(capturedParams[0]?.[2]).toBe(10);
-    expect(capturedParams[0]?.[4]).toBe("2026-05-12");
-    expect(capturedParams[0]?.[6]).toEqual(["irvine"]);
-    expect(capturedParams[0]?.[7]).toBe("%.council.%");
+    expect(capturedParams[0]?.[1]).toBe(10);
+    expect(capturedParams[0]?.[3]).toBe("2026-05-12");
+    expect(capturedParams[0]?.[5]).toEqual(["irvine"]);
+    expect(capturedParams[0]?.[6]).toBe("%.council.%");
 
     const parsed: unknown = JSON.parse(res.body);
     assertForumContractPayload(parsed);

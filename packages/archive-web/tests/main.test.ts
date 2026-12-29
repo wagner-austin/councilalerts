@@ -166,8 +166,7 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
             poolEnded += 1;
           },
         ),
-      createEmbedQuery: (): (() => Promise<undefined>) => async (): Promise<undefined> => undefined,
-      log: (...args) => logs.push(args.map(String).join(" ")),
+            log: (...args) => logs.push(args.map(String).join(" ")),
     });
 
     const health = await loopbackGet(running.port, "/healthz");
@@ -269,10 +268,7 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
       },
       async () => undefined,
     );
-    const reads = createArchiveReads(
-      () => pool,
-      async () => undefined,
-      () => {
+    const reads = createArchiveReads(() => pool, () => {
         logCalls += 1;
         if (logCalls === 1) throw new Error("logger failed");
         if (logCalls === 3) throw "non-error logger failed";

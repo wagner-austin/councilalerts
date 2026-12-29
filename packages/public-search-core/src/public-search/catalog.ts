@@ -1,5 +1,4 @@
-import { PUBLIC_PORTAL_CATEGORY_SLUGS, isServablePortalCategory } from "@councilalerts/public-portal";
-import { SCORECARD_FLOOR_DATE, SOURCE_REGISTRY } from "@councilalerts/civic-sources";
+import { PUBLIC_PORTAL_CATEGORY_SLUGS, SCORECARD_FLOOR_DATE, isServablePortalCategory } from "@councilalerts/public-portal";
 import {
   AGENCY_KIND_LABELS,
   AGENCY_KIND_ORDER,
@@ -110,20 +109,23 @@ function buildBodies(
   countsByCategory: ReadonlyMap<string, PublicPoolCategoryCount>,
   distinct: ReadonlyMap<string, number>,
 ): readonly PublicCatalogBodyJson[] {
+  const prefix = `${jurisdiction}.`;
+  const categoriesByBody = new Map<string, PublicCatalogCategoryJson[]>();
+  for (const slug of PUBLIC_PORTAL_CATEGORY_SLUGS) {
+    if (!slug.startsWith(prefix)) continue;
+    const secondDot = slug.indexOf(".", prefix.length);
+    const body = slug.slice(prefix.length, secondDot);
+    const docType = slug.slice(secondDot + 1);
+    const list = categoriesByBody.get(body) ?? [];
+    list.push(buildCategory(slug, docType, countsByCategory.get(slug)));
+    categoriesByBody.set(body, list);
+  }
   const bodies: PublicCatalogBodyJson[] = [];
-  for (const registered of SOURCE_REGISTRY) {
-    if (registered.jurisdiction !== jurisdiction) continue;
-    const categories: PublicCatalogCategoryJson[] = [];
-    for (const declared of registered.categories) {
-      const slug = `${jurisdiction}.${registered.body}.${declared.docType}`;
-      if (!isServablePortalCategory(slug)) continue;
-      categories.push(buildCategory(slug, declared.docType, countsByCategory.get(slug)));
-    }
-    if (categories.length === 0) continue;
+  for (const [body, categories] of categoriesByBody) {
     bodies.push({
-      body: registered.body,
-      bodyLabel: resolveCategoryLabels(`${jurisdiction}.${registered.body}`).bodyLabel,
-      documents: distinct.get(distinctKey(jurisdiction, registered.body)) ?? 0,
+      body,
+      bodyLabel: resolveCategoryLabels(`${jurisdiction}.${body}`).bodyLabel,
+      documents: distinct.get(distinctKey(jurisdiction, body)) ?? 0,
       oldestMeetingDate: categories.reduce<string | null>(
         (earliest, c) => earlierDate(earliest, c.oldestMeetingDate),
         null,

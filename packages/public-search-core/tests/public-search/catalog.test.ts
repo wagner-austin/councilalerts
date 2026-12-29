@@ -4,7 +4,7 @@ import {
   it,
 } from "vitest";
 import { PUBLIC_PORTAL_CATEGORY_SLUGS } from "@councilalerts/public-portal";
-import { SCORECARD_FLOOR_DATE } from "@councilalerts/civic-sources";
+import { SCORECARD_FLOOR_DATE } from "@councilalerts/public-portal";
 import { PUBLISHED_JURISDICTIONS } from "@councilalerts/shared";
 import type {
   PublicPoolCatalogCounts,

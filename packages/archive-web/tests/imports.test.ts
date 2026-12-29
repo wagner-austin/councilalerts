@@ -12,7 +12,6 @@ const ALLOWED_EXTERNAL_PACKAGES: ReadonlySet<string> = new Set([
   "@councilalerts/public-search-core",
   "@councilalerts/search-query-parser",
   "@councilalerts/public-portal",
-  "@councilalerts/embed",
   "pg",
 ]);
 
@@ -88,7 +87,7 @@ describe("archive-web/src import allowlist", () => {
     expect(isAllowedSpecifier("@councilalerts/public-search-core")).toBe(true);
     expect(isAllowedSpecifier("@councilalerts/search-query-parser")).toBe(true);
     expect(isAllowedSpecifier("@councilalerts/public-portal")).toBe(true);
-    expect(isAllowedSpecifier("@councilalerts/embed")).toBe(true);
+    expect(isAllowedSpecifier("@councilalerts/embed")).toBe(false);
     expect(isAllowedSpecifier("pg")).toBe(true);
     expect(isAllowedSpecifier("node:http")).toBe(true);
     expect(isAllowedSpecifier("./routes.js")).toBe(true);

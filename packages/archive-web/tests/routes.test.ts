@@ -60,10 +60,7 @@ async function dispatch(
 ): Promise<{ readonly res: CapturedResponse; readonly logs: readonly unknown[][] }> {
   const logs: unknown[][] = [];
   const pool = makePool(handler);
-  const reads = createArchiveReads(
-    () => pool,
-    async () => undefined,
-    (...args) => logs.push([...args]),
+  const reads = createArchiveReads(() => pool, (...args) => logs.push([...args]),
   );
   const res = new CapturedResponse();
   await handleArchiveRequest({ method, url }, res, reads, options);

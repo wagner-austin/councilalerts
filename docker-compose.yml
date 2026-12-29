@@ -1,63 +1,119 @@
+name: councilalerts-archive
+
 services:
-  postgres:
-    image: pgvector/pgvector:pg16-bookworm@sha256:074426f828739ebf16d1f67451d784117337662be1b699f255346cfbfbb7f281
+  archive-pg:
+    image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+    command:
+      - postgres
+      - -c
+      - jit=off
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:-1GB}
+      - -c
+      - effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-3GB}
+      - -c
+      - work_mem=32MB
+    shm_size: 1g
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-councilalerts}
-      POSTGRES_USER: ${POSTGRES_USER:-councilalerts}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-archive}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-councilalerts}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ${POSTGRES_DATA_DIR:-postgres_data}:/var/lib/postgresql/data
       - ./schema/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-archive}"]
+      interval: 10s
       timeout: 5s
-      retries: 12
+      retries: 10
+      start_period: 30s
+    networks:
+      - archive-internal
+    init: true
+    restart: unless-stopped
 
   archive-api:
     build:
       context: .
       dockerfile: packages/archive-web/Dockerfile
-    depends_on:
-      postgres:
-        condition: service_healthy
+    image: councilalerts-archive-api:latest
     environment:
-      ARCHIVE_DATABASE_URL: postgres://${POSTGRES_USER:-councilalerts}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-councilalerts}
-      SITE_ORIGIN: ${SITE_ORIGIN:?SITE_ORIGIN must be set}
       HOST: 0.0.0.0
       PORT: "8000"
+      SITE_ORIGIN: ${SITE_ORIGIN:-http://localhost:8080}
+      ARCHIVE_DATABASE_URL: ${ARCHIVE_DATABASE_URL:-postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-councilalerts}@archive-pg:5432/${POSTGRES_DB:-archive}}
+      ARCHIVE_DATABASE_URL_FILE: ${ARCHIVE_DATABASE_URL_FILE:-}
+    volumes:
+      - ${ARCHIVE_READER_DSN_FILE:-/dev/null}:/run/secrets/archive_reader_dsn:ro
+    depends_on:
+      archive-pg:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 10s
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/healthz').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
       timeout: 5s
-      retries: 10
+      retries: 5
+      start_period: 15s
+    networks:
+      - archive-internal
+    init: true
+    restart: unless-stopped
 
-  search:
+  archive-site:
     build:
       context: packages/search
       dockerfile: Dockerfile
+    image: councilalerts-archive-site:latest
+    environment:
+      SITE_ORIGIN: ${SITE_ORIGIN:-http://localhost:8080}
+      REDIRECT_HOSTS: ${REDIRECT_HOSTS:-}
+    ports:
+      - "${SEARCH_BIND:-127.0.0.1}:${SEARCH_PORT:-8080}:80"
     depends_on:
       archive-api:
         condition: service_healthy
-    environment:
-      SITE_ORIGIN: ${SITE_ORIGIN:?SITE_ORIGIN must be set}
-    ports:
-      - "${SEARCH_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      archive-internal:
+      archive-edge:
+        aliases:
+          - search
+    init: true
+    restart: unless-stopped
 
-  watcher:
-    build:
-      context: .
-      dockerfile: packages/watcher/Dockerfile
+  cloudflared:
+    profiles:
+      - tunnel
+    image: cloudflare/cloudflared:2026.5.2
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --protocol
+      - http2
+      - --config
+      - /etc/cloudflared/cloudflared.config.yml
+      - run
+    volumes:
+      - ${CLOUDFLARED_DIR:-/etc/cloudflared}:/etc/cloudflared:ro
     depends_on:
-      postgres:
+      archive-site:
         condition: service_healthy
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-councilalerts}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-councilalerts}
-      SITE_ORIGIN: ${SITE_ORIGIN:?SITE_ORIGIN must be set}
-      EXTRACT_API_URL: ${EXTRACT_API_URL:-}
-      TRANSCRIBE_API_URL: ${TRANSCRIBE_API_URL:-}
-      EXTRACT_OCR_URL: ${EXTRACT_OCR_URL:-}
-      POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-300000}
+    networks:
+      - archive-edge
+    init: true
+    restart: unless-stopped
+
+networks:
+  archive-internal:
+    driver: bridge
+    internal: true
+  archive-edge:
+    driver: bridge
 
 volumes:
   postgres_data:

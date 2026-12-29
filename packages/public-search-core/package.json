@@ -16,7 +16,6 @@
   "dependencies": {
     "@councilalerts/shared": "*",
     "@councilalerts/db": "*",
-    "@councilalerts/civic-sources": "*",
     "@councilalerts/public-portal": "*",
     "@councilalerts/search-query-parser": "*"
   }

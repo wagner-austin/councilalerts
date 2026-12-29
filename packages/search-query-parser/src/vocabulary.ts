@@ -1,6 +1,5 @@
-import { JURISDICTION_LABELS } from "@councilalerts/shared";
+import { CategorySlug, JURISDICTION_LABELS } from "@councilalerts/shared";
 import { PUBLIC_PORTAL_CATEGORY_SLUGS } from "@councilalerts/public-portal";
-import { SOURCE_REGISTRY } from "@councilalerts/civic-sources";
 
 export interface ParsedSearchQuery {
 
@@ -94,12 +93,23 @@ const BODY_PHRASE_ALIASES: ReadonlyArray<readonly [string, string]> = [
 
 function buildBodyToPatternMap(): ReadonlyMap<string, string> {
   const m = new Map<string, string>();
-  for (const body of SOURCE_REGISTRY) {
-    const slugSpaced = body.body.replaceAll("-", " ").toLowerCase();
-
-    m.set(slugSpaced, `%.${body.body}.%`);
+  for (const slug of Object.values(CategorySlug)) {
+    const firstDot = slug.indexOf(".");
+    const secondDot = slug.indexOf(".", firstDot + 1);
+    const body = slug.slice(firstDot + 1, secondDot);
+    const slugSpaced = body.replaceAll("-", " ").toLowerCase();
+    // Set is idempotent: cross-jurisdiction bodies (``council``
+    // in irvine + gardengrove; ``board`` in five+ jurisdictions)
+    // produce the same key + same pattern, so re-set is a no-op
+    // semantically. We use ``.set`` unconditionally so the loop
+    // body stays branch-free.
+    m.set(slugSpaced, `%.${body}.%`);
   }
-
+  // Layer in the hand-curated phrase aliases AFTER the
+  // registry-derived entries. None of the alias keys collide
+  // with a slug-spaced form (verified by the architecture test
+  // that walks SOURCE_REGISTRY); the unconditional ``.set`` here
+  // is the documented append.
   for (const [phrase, pattern] of BODY_PHRASE_ALIASES) {
     m.set(phrase, pattern);
   }

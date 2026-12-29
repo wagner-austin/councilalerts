@@ -1,5 +1,4 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS vector;
 
 DO $$
 BEGIN
@@ -28,64 +27,6 @@ CREATE OR REPLACE FUNCTION public.doc_dedup_group_key(p_tenant_id uuid, p_source
     ELSE p_tenant_id::text || '|src|' || p_source
   END;
 $$;
-
-CREATE TABLE public.watcher_runs (
-    id integer NOT NULL,
-    watcher_id integer NOT NULL,
-    ran_at timestamp with time zone DEFAULT now() NOT NULL,
-    status text NOT NULL,
-    items_found integer DEFAULT 0 NOT NULL,
-    error_message text,
-    items_succeeded integer DEFAULT 0 NOT NULL,
-    items_terminally_failed integer DEFAULT 0 NOT NULL,
-    items_skipped integer DEFAULT 0 NOT NULL,
-    source_newest_meeting_date date,
-    source_observed_count integer,
-    source_candidate_count integer,
-    failure_class text,
-    items_pending integer DEFAULT 0 NOT NULL,
-    source_since_floor_count integer,
-    source_unfiled_listings jsonb,
-    source_recorded_members text[],
-    source_recorded_recordings jsonb,
-    targeted_platform_keys text[],
-    CONSTRAINT watcher_runs_failure_class_known CHECK (((failure_class IS NULL) OR (failure_class = ANY (ARRAY['outbound-rate-limit'::text, 'container-reclaim'::text, 'past-reap-threshold'::text, 'defect'::text])))),
-    CONSTRAINT watcher_runs_recorded_members_within_listing CHECK (((source_recorded_members IS NULL) OR ((source_since_floor_count IS NOT NULL) AND (cardinality(source_recorded_members) <= source_since_floor_count)))),
-    CONSTRAINT watcher_runs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'completed'::text, 'failed'::text]))),
-    CONSTRAINT watcher_runs_unfiled_listings_array CHECK (((source_unfiled_listings IS NULL) OR (jsonb_typeof(source_unfiled_listings) = 'array'::text)))
-)
-WITH (vacuum_truncate='false', toast.vacuum_truncate='false');
-
-CREATE TABLE public.transcribe_jobs (
-    job_id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
-    status text NOT NULL,
-    title text NOT NULL,
-    source text NOT NULL,
-    language text NOT NULL,
-    duration_seconds integer DEFAULT 0 NOT NULL,
-    seconds_done integer DEFAULT 0 NOT NULL,
-    transcript_id uuid,
-    error text DEFAULT ''::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    started_at timestamp with time zone,
-    completed_at timestamp with time zone,
-    visible_at timestamp with time zone DEFAULT now() NOT NULL,
-    worker_id text,
-    watcher_run_id integer,
-    is_new boolean,
-    attempt_count integer DEFAULT 0 NOT NULL,
-    last_progress_at timestamp with time zone DEFAULT now() NOT NULL,
-    meeting_id integer NOT NULL,
-    priority integer DEFAULT 0 NOT NULL,
-    video_password text,
-    superseded_by_job_id uuid,
-    download_access text NOT NULL,
-    lane_rank integer DEFAULT 0 NOT NULL,
-    CONSTRAINT transcribe_jobs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'completed'::text, 'failed'::text, 'completed_empty'::text, 'completed_no_audio'::text, 'failed_unfetchable'::text]))),
-    CONSTRAINT transcribe_jobs_status_transcript_invariant CHECK ((((status = 'completed'::text) AND (transcript_id IS NOT NULL)) OR ((status = 'completed_empty'::text) AND (transcript_id IS NULL)) OR ((status = 'completed_no_audio'::text) AND (transcript_id IS NULL)) OR ((status = 'failed_unfetchable'::text) AND (transcript_id IS NULL)) OR ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'failed'::text])) AND (transcript_id IS NULL))))
-)
-WITH (vacuum_truncate='false', toast.vacuum_truncate='false');
 
 CREATE TABLE public.document_categories (
     slug text NOT NULL,
@@ -191,50 +132,6 @@ CREATE TABLE public.documents (
     doc_tsv tsvector DEFAULT ''::tsvector NOT NULL
 )
 WITH (vacuum_truncate='false', autovacuum_vacuum_scale_factor='0.05', autovacuum_vacuum_insert_scale_factor='0.05', toast.vacuum_truncate='false');
-
-CREATE TABLE public.extract_jobs (
-    job_id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
-    status text NOT NULL,
-    title text NOT NULL,
-    source text NOT NULL,
-    category text NOT NULL,
-    file_key text NOT NULL,
-    metadata_json text NOT NULL,
-    pages_total integer DEFAULT 0 NOT NULL,
-    pages_done integer DEFAULT 0 NOT NULL,
-    document_id uuid,
-    error text DEFAULT ''::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    started_at timestamp with time zone,
-    completed_at timestamp with time zone,
-    visible_at timestamp with time zone DEFAULT now() NOT NULL,
-    worker_id text,
-    watcher_run_id integer,
-    is_new_document boolean,
-    attempt_count integer DEFAULT 0 NOT NULL,
-    last_progress_at timestamp with time zone DEFAULT now() NOT NULL,
-    format text DEFAULT 'pdf'::text,
-    priority integer DEFAULT 0 NOT NULL,
-    dedup_key text,
-    worker_owns_artifact boolean DEFAULT false NOT NULL,
-    superseded_by_job_id uuid,
-    source_canonical text GENERATED ALWAYS AS (public.canonicalize_meeting_url(source)) STORED,
-    download_url text,
-    download_headers_json text DEFAULT ''::text NOT NULL,
-    lane text GENERATED ALWAYS AS (split_part(category, '.'::text, 1)) STORED,
-    lane_rank integer DEFAULT 0 NOT NULL,
-    page_first integer,
-    page_last integer,
-    file_sha256 text,
-    CONSTRAINT extract_jobs_file_sha256_check CHECK (((file_sha256 IS NULL) OR ((file_sha256 ~ '^[0-9a-f]{64}$'::text) AND (status = ANY (ARRAY['completed'::text, 'completed_empty'::text]))))),
-    CONSTRAINT extract_jobs_format_check CHECK ((format = ANY (ARRAY['pdf'::text, 'pptx'::text, 'docx'::text, 'xlsx'::text, 'png'::text, 'jpeg'::text, 'gif'::text, 'html'::text, 'rtf'::text, 'doc'::text, 'xls'::text, 'ppt'::text, 'pub'::text, 'heic'::text, 'txt'::text]))),
-    CONSTRAINT extract_jobs_format_or_download_url CHECK (((format IS NOT NULL) OR (download_url IS NOT NULL))),
-    CONSTRAINT extract_jobs_page_span_check CHECK ((((page_first IS NULL) = (page_last IS NULL)) AND ((page_first IS NULL) OR ((page_first >= 1) AND (page_last >= page_first))))),
-    CONSTRAINT extract_jobs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'completed'::text, 'failed'::text, 'completed_empty'::text, 'parked'::text]))),
-    CONSTRAINT extract_jobs_status_document_invariant CHECK ((((status = 'completed'::text) AND (document_id IS NOT NULL)) OR ((status = 'completed_empty'::text) AND (document_id IS NULL)) OR ((status = ANY (ARRAY['queued'::text, 'processing'::text, 'failed'::text, 'parked'::text])) AND (document_id IS NULL))))
-)
-WITH (vacuum_truncate='false', toast.vacuum_truncate='false');
 
 CREATE TABLE public.mtg_agenda_items (
     id integer NOT NULL,
@@ -377,30 +274,6 @@ CREATE SEQUENCE public.mtg_meetings_id_seq
 
 ALTER SEQUENCE public.mtg_meetings_id_seq OWNED BY public.mtg_meetings.id;
 
-CREATE TABLE public.mtg_platform_keys (
-    id integer NOT NULL,
-    meeting_id integer NOT NULL,
-    key_type text NOT NULL,
-    key_value text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    body_id integer NOT NULL,
-    parse_revision integer DEFAULT 0 NOT NULL,
-    CONSTRAINT mtg_platform_keys_key_type_known CHECK ((key_type = ANY (ARRAY['granicus_event_id'::text, 'granicus_clip_id'::text, 'youtube_video_id'::text, 'legistar_event_id'::text, 'provox_meeting_id'::text, 'onbase_mtg_id'::text, 'civicplus_meeting_id'::text, 'civicclerk_event_id'::text, 'primegov_meeting_id'::text, 'escribe_meeting_id'::text, 'destiny_agenda_seq'::text, 'revize_record_id'::text, 'wordpress_year_page_meeting'::text, 'dnn_digital_assets_meeting'::text, 'laserfiche_portal_meeting'::text, 'agendalink_agenda_id'::text, 'laserfiche_meeting_folder'::text, 'civicplus_archive_document_id'::text, 'govaccess_document_id'::text]))),
-    CONSTRAINT mtg_platform_keys_key_value_not_empty CHECK ((length(key_value) > 0)),
-    CONSTRAINT mtg_platform_keys_parse_revision_not_negative CHECK ((parse_revision >= 0))
-)
-WITH (vacuum_truncate='false', toast.vacuum_truncate='false');
-
-CREATE SEQUENCE public.mtg_platform_keys_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-ALTER SEQUENCE public.mtg_platform_keys_id_seq OWNED BY public.mtg_platform_keys.id;
-
 CREATE TABLE public.mtg_scheduled_links (
     meeting_id integer NOT NULL,
     agenda_url text,
@@ -412,94 +285,6 @@ CREATE TABLE public.mtg_scheduled_links (
 )
 WITH (vacuum_truncate='false');
 
-CREATE TABLE public.mtg_transcript_segments (
-    id integer NOT NULL,
-    meeting_id integer NOT NULL,
-    start_time double precision NOT NULL,
-    end_time double precision NOT NULL,
-    text text NOT NULL,
-    search_tsv tsvector DEFAULT ''::tsvector NOT NULL,
-    source text NOT NULL,
-    CONSTRAINT mtg_transcript_segments_source_known CHECK ((source = ANY (ARRAY['whisper'::text, 'zoom-native'::text])))
-)
-WITH (vacuum_truncate='false', toast.vacuum_truncate='false');
-
-CREATE SEQUENCE public.mtg_transcript_segments_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-ALTER SEQUENCE public.mtg_transcript_segments_id_seq OWNED BY public.mtg_transcript_segments.id;
-
-CREATE TABLE public.watcher_configs (
-    id integer NOT NULL,
-    tenant_id uuid NOT NULL,
-    name text NOT NULL,
-    source_type text NOT NULL,
-    source_config jsonb NOT NULL,
-    poll_interval_minutes integer NOT NULL,
-    enabled boolean DEFAULT true NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    actions jsonb DEFAULT '[]'::jsonb NOT NULL,
-    last_reconciled_at timestamp with time zone,
-    bootstrap_max_age_days integer,
-    dispatch_max_per_run integer DEFAULT 100,
-    freshness_threshold_hours integer,
-    CONSTRAINT watcher_configs_bootstrap_max_age_days_positive CHECK (((bootstrap_max_age_days IS NULL) OR (bootstrap_max_age_days > 0))),
-    CONSTRAINT watcher_configs_dispatch_max_per_run_positive CHECK (((dispatch_max_per_run IS NULL) OR (dispatch_max_per_run > 0))),
-    CONSTRAINT watcher_configs_freshness_threshold_hours_positive CHECK (((freshness_threshold_hours IS NULL) OR (freshness_threshold_hours > 0)))
-)
-WITH (vacuum_truncate='false', toast.vacuum_truncate='false');
-
-CREATE SEQUENCE public.watcher_configs_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-ALTER SEQUENCE public.watcher_configs_id_seq OWNED BY public.watcher_configs.id;
-
-CREATE SEQUENCE public.watcher_runs_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-ALTER SEQUENCE public.watcher_runs_id_seq OWNED BY public.watcher_runs.id;
-
-CREATE TABLE public.watcher_seen (
-    id integer NOT NULL,
-    watcher_id integer NOT NULL,
-    item_key text NOT NULL,
-    item_title text DEFAULT ''::text NOT NULL,
-    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
-    last_failure_at timestamp with time zone,
-    retry_eligible_after timestamp with time zone,
-    meeting_id integer,
-    failure_streak integer DEFAULT 0 NOT NULL,
-    ever_resolved boolean DEFAULT true NOT NULL,
-    CONSTRAINT watcher_seen_failure_streak_nonnegative CHECK ((failure_streak >= 0))
-)
-WITH (vacuum_truncate='false', toast.vacuum_truncate='false');
-
-CREATE SEQUENCE public.watcher_seen_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-ALTER SEQUENCE public.watcher_seen_id_seq OWNED BY public.watcher_seen.id;
-
 ALTER TABLE ONLY public.mtg_agenda_items ALTER COLUMN id SET DEFAULT nextval('public.mtg_agenda_items_id_seq'::regclass);
 
 ALTER TABLE ONLY public.mtg_attachments ALTER COLUMN id SET DEFAULT nextval('public.mtg_attachments_id_seq'::regclass);
@@ -507,80 +292,6 @@ ALTER TABLE ONLY public.mtg_attachments ALTER COLUMN id SET DEFAULT nextval('pub
 ALTER TABLE ONLY public.mtg_bodies ALTER COLUMN id SET DEFAULT nextval('public.mtg_bodies_id_seq'::regclass);
 
 ALTER TABLE ONLY public.mtg_meetings ALTER COLUMN id SET DEFAULT nextval('public.mtg_meetings_id_seq'::regclass);
-
-ALTER TABLE ONLY public.mtg_platform_keys ALTER COLUMN id SET DEFAULT nextval('public.mtg_platform_keys_id_seq'::regclass);
-
-ALTER TABLE ONLY public.mtg_transcript_segments ALTER COLUMN id SET DEFAULT nextval('public.mtg_transcript_segments_id_seq'::regclass);
-
-ALTER TABLE ONLY public.watcher_configs ALTER COLUMN id SET DEFAULT nextval('public.watcher_configs_id_seq'::regclass);
-
-ALTER TABLE ONLY public.watcher_runs ALTER COLUMN id SET DEFAULT nextval('public.watcher_runs_id_seq'::regclass);
-
-ALTER TABLE ONLY public.watcher_seen ALTER COLUMN id SET DEFAULT nextval('public.watcher_seen_id_seq'::regclass);
-
-CREATE TABLE public.document_page_chunks (
-    tenant_id uuid NOT NULL,
-    page_id uuid NOT NULL,
-    chunk_index smallint NOT NULL,
-    embedding halfvec(384)
-) PARTITION BY HASH (page_id);
-
-CREATE TABLE public.document_page_chunks_p0
-    PARTITION OF public.document_page_chunks
-    FOR VALUES WITH (MODULUS 4, REMAINDER 0);
-
-CREATE TABLE public.document_page_chunks_p1
-    PARTITION OF public.document_page_chunks
-    FOR VALUES WITH (MODULUS 4, REMAINDER 1);
-
-CREATE TABLE public.document_page_chunks_p2
-    PARTITION OF public.document_page_chunks
-    FOR VALUES WITH (MODULUS 4, REMAINDER 2);
-
-CREATE TABLE public.document_page_chunks_p3
-    PARTITION OF public.document_page_chunks
-    FOR VALUES WITH (MODULUS 4, REMAINDER 3);
-
-CREATE TABLE public.mtg_scheduled_retirements (
-    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    original_meeting_id integer NOT NULL,
-    body_id integer NOT NULL,
-    date date NOT NULL,
-    start_time time without time zone,
-    location text,
-    meeting_type text NOT NULL,
-    name text NOT NULL,
-    platform_keys jsonb NOT NULL,
-    scheduled_at timestamp with time zone NOT NULL,
-    retired_at timestamp with time zone DEFAULT now() NOT NULL,
-    retired_reason text NOT NULL,
-    CONSTRAINT mtg_scheduled_retirements_start_time_wall_clock
-      CHECK (start_time IS NULL OR start_time < TIME '24:00:00'),
-    CONSTRAINT mtg_scheduled_retirements_location_not_blank
-      CHECK (location IS NULL OR location ~ '[^[:space:]]'::text),
-    CONSTRAINT mtg_scheduled_retirements_meeting_type_known
-      CHECK ((meeting_type = ANY (ARRAY['regular'::text, 'special'::text, 'adjourned'::text, 'closed-session'::text, 'study-session'::text, 'continuance'::text]))),
-    CONSTRAINT mtg_scheduled_retirements_name_not_blank
-      CHECK (name ~ '[^[:space:]]'::text),
-    CONSTRAINT mtg_scheduled_retirements_platform_keys_nonempty
-      CHECK (jsonb_typeof(platform_keys) = 'array'::text AND jsonb_array_length(platform_keys) > 0),
-    CONSTRAINT mtg_scheduled_retirements_reason_known
-      CHECK ((retired_reason = ANY (ARRAY['date_passed_no_published_file'::text, 'removed_from_source_listing'::text])))
-);
-
-CREATE TABLE public.ocr_page_words (
-    tenant_id uuid NOT NULL,
-    pdf_sha256 text NOT NULL,
-    page_index integer NOT NULL,
-    rotation integer NOT NULL,
-    words jsonb NOT NULL,
-    read_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT ocr_page_words_page_index_nonnegative CHECK ((page_index >= 0)),
-    CONSTRAINT ocr_page_words_rotation_quarter_turn CHECK ((rotation = ANY (ARRAY[0, 90, 180, 270]))),
-    CONSTRAINT ocr_page_words_sha256_shape CHECK ((pdf_sha256 ~ '^[0-9a-f]{64}$'::text)),
-    CONSTRAINT ocr_page_words_words_array CHECK ((jsonb_typeof(words) = 'array'::text)),
-    PRIMARY KEY (tenant_id, pdf_sha256, page_index)
-);
 
 ALTER TABLE ONLY public.document_categories
     ADD CONSTRAINT document_categories_pkey PRIMARY KEY (slug);
@@ -603,9 +314,6 @@ ALTER TABLE ONLY public.document_tombstones
 ALTER TABLE ONLY public.documents
     ADD CONSTRAINT documents_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY public.extract_jobs
-    ADD CONSTRAINT extract_jobs_pkey PRIMARY KEY (job_id);
-
 ALTER TABLE ONLY public.mtg_agenda_items
     ADD CONSTRAINT mtg_agenda_items_pkey PRIMARY KEY (id);
 
@@ -627,50 +335,8 @@ ALTER TABLE ONLY public.mtg_meetings
 ALTER TABLE ONLY public.mtg_meetings
     ADD CONSTRAINT mtg_meetings_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY public.mtg_platform_keys
-    ADD CONSTRAINT mtg_platform_keys_body_key_type_key_value_key UNIQUE (body_id, key_type, key_value);
-
-ALTER TABLE ONLY public.mtg_platform_keys
-    ADD CONSTRAINT mtg_platform_keys_meeting_id_key_type_key UNIQUE (meeting_id, key_type);
-
-ALTER TABLE ONLY public.mtg_platform_keys
-    ADD CONSTRAINT mtg_platform_keys_pkey PRIMARY KEY (id);
-
 ALTER TABLE ONLY public.mtg_scheduled_links
     ADD CONSTRAINT mtg_scheduled_links_pkey PRIMARY KEY (meeting_id);
-
-ALTER TABLE ONLY public.mtg_transcript_segments
-    ADD CONSTRAINT mtg_transcript_segments_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.transcribe_jobs
-    ADD CONSTRAINT transcribe_jobs_pkey PRIMARY KEY (job_id);
-
-ALTER TABLE ONLY public.watcher_configs
-    ADD CONSTRAINT watcher_configs_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.watcher_configs
-    ADD CONSTRAINT watcher_configs_tenant_id_name_key UNIQUE (tenant_id, name);
-
-ALTER TABLE public.watcher_runs
-    ADD CONSTRAINT watcher_runs_candidate_ge_observed CHECK (((source_candidate_count IS NULL) OR (source_observed_count IS NULL) OR (source_candidate_count >= source_observed_count))) NOT VALID;
-
-ALTER TABLE public.watcher_runs
-    ADD CONSTRAINT watcher_runs_failure_class_only_when_failed CHECK (((failure_class IS NULL) OR (status = 'failed'::text))) NOT VALID;
-
-ALTER TABLE ONLY public.watcher_runs
-    ADD CONSTRAINT watcher_runs_pkey PRIMARY KEY (id);
-
-ALTER TABLE public.watcher_runs
-    ADD CONSTRAINT watcher_runs_recorded_recordings_beside_members CHECK ((((source_recorded_recordings IS NULL) = (source_recorded_members IS NULL)) AND ((source_recorded_recordings IS NULL) OR (jsonb_typeof(source_recorded_recordings) = 'array'::text)))) NOT VALID;
-
-ALTER TABLE public.watcher_runs
-    ADD CONSTRAINT watcher_runs_targeted_platform_keys_nonempty CHECK (((targeted_platform_keys IS NULL) OR (cardinality(targeted_platform_keys) > 0))) NOT VALID;
-
-ALTER TABLE ONLY public.watcher_seen
-    ADD CONSTRAINT watcher_seen_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.watcher_seen
-    ADD CONSTRAINT watcher_seen_watcher_id_item_key_key UNIQUE (watcher_id, item_key);
 
 CREATE INDEX document_tombstones_canonical_idx ON public.document_tombstones USING btree (canonical_id) WHERE (canonical_id IS NOT NULL);
 
@@ -685,8 +351,6 @@ CREATE INDEX documents_dedup_group_key_idx ON public.documents USING btree (publ
 CREATE UNIQUE INDEX documents_tenant_content_hash_fileless_unique ON public.documents USING btree (tenant_id, content_hash) WHERE (file_sha256 IS NULL);
 
 CREATE UNIQUE INDEX documents_tenant_file_sha256_unique ON public.documents USING btree (tenant_id, file_sha256) WHERE (file_sha256 IS NOT NULL);
-
-CREATE UNIQUE INDEX extract_jobs_one_outstanding_per_dedup_key ON public.extract_jobs USING btree (tenant_id, dedup_key) WHERE (status = ANY (ARRAY['queued'::text, 'processing'::text, 'parked'::text]));
 
 CREATE INDEX idx_document_categories_tenant_id ON public.document_categories USING btree (tenant_id) WHERE (tenant_id IS NOT NULL);
 
@@ -713,24 +377,6 @@ CREATE INDEX idx_documents_tenant_category ON public.documents USING btree (tena
 CREATE INDEX idx_documents_tenant_id ON public.documents USING btree (tenant_id);
 
 CREATE INDEX idx_documents_tenant_source ON public.documents USING btree (tenant_id, source) WHERE (source <> ''::text);
-
-CREATE INDEX idx_extract_jobs_claim ON public.extract_jobs USING btree (status, visible_at, created_at);
-
-CREATE INDEX idx_extract_jobs_dedup ON public.extract_jobs USING btree (dedup_key) WHERE (dedup_key IS NOT NULL);
-
-CREATE INDEX idx_extract_jobs_queued_claim ON public.extract_jobs USING btree (priority DESC, lane_rank, created_at) WHERE (status = 'queued'::text);
-
-CREATE INDEX idx_extract_jobs_queued_lane ON public.extract_jobs USING btree (lane) WHERE (status = 'queued'::text);
-
-CREATE INDEX idx_extract_jobs_superseded_by ON public.extract_jobs USING btree (superseded_by_job_id) WHERE (superseded_by_job_id IS NOT NULL);
-
-CREATE INDEX idx_extract_jobs_tenant_created ON public.extract_jobs USING btree (tenant_id, created_at DESC);
-
-CREATE INDEX idx_extract_jobs_tenant_source ON public.extract_jobs USING btree (tenant_id, source);
-
-CREATE INDEX idx_extract_jobs_tenant_source_canonical ON public.extract_jobs USING btree (tenant_id, source_canonical);
-
-CREATE INDEX idx_extract_jobs_watcher_run ON public.extract_jobs USING btree (watcher_run_id) WHERE (watcher_run_id IS NOT NULL);
 
 CREATE INDEX idx_mtg_agenda_items_meeting_id ON public.mtg_agenda_items USING btree (meeting_id);
 
@@ -768,36 +414,6 @@ CREATE INDEX idx_mtg_meetings_reopen_streak ON public.mtg_meetings USING btree (
 
 CREATE INDEX idx_mtg_meetings_transcript_vault_id ON public.mtg_meetings USING btree (transcript_vault_id) WHERE (transcript_vault_id IS NOT NULL);
 
-CREATE INDEX idx_mtg_transcript_segments_meeting_id ON public.mtg_transcript_segments USING btree (meeting_id);
-
-CREATE INDEX idx_mtg_transcript_segments_search ON public.mtg_transcript_segments USING gin (search_tsv);
-
-CREATE INDEX idx_transcribe_jobs_claim ON public.transcribe_jobs USING btree (status, visible_at, created_at);
-
-CREATE INDEX idx_transcribe_jobs_meeting_id ON public.transcribe_jobs USING btree (meeting_id);
-
-CREATE INDEX idx_transcribe_jobs_superseded_by ON public.transcribe_jobs USING btree (superseded_by_job_id) WHERE (superseded_by_job_id IS NOT NULL);
-
-CREATE INDEX idx_transcribe_jobs_tenant_created ON public.transcribe_jobs USING btree (tenant_id, created_at DESC);
-
-CREATE INDEX idx_transcribe_jobs_tenant_source ON public.transcribe_jobs USING btree (tenant_id, source);
-
-CREATE INDEX idx_transcribe_jobs_watcher_run ON public.transcribe_jobs USING btree (watcher_run_id) WHERE (watcher_run_id IS NOT NULL);
-
-CREATE INDEX idx_watcher_configs_enabled ON public.watcher_configs USING btree (enabled);
-
-CREATE INDEX idx_watcher_configs_tenant ON public.watcher_configs USING btree (tenant_id);
-
-CREATE INDEX idx_watcher_runs_ran_at ON public.watcher_runs USING btree (ran_at);
-
-CREATE INDEX idx_watcher_runs_watcher ON public.watcher_runs USING btree (watcher_id);
-
-CREATE INDEX idx_watcher_seen_key ON public.watcher_seen USING btree (watcher_id, item_key);
-
-CREATE INDEX idx_watcher_seen_meeting ON public.watcher_seen USING btree (watcher_id, meeting_id);
-
-CREATE INDEX idx_watcher_seen_watcher ON public.watcher_seen USING btree (watcher_id);
-
 CREATE INDEX mtg_meetings_agenda_url_idx ON public.mtg_meetings USING btree (agenda_url) WHERE ((agenda_url IS NOT NULL) AND (agenda_url <> ''::text));
 
 CREATE UNIQUE INDEX mtg_meetings_one_primary_per_body_date ON public.mtg_meetings USING btree (body_id, date) WHERE (is_primary = true);
@@ -816,18 +432,6 @@ ALTER TABLE ONLY public.document_pages
 
 ALTER TABLE ONLY public.documents
     ADD CONSTRAINT documents_category_fkey FOREIGN KEY (category) REFERENCES public.document_categories(slug) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-ALTER TABLE ONLY public.extract_jobs
-    ADD CONSTRAINT extract_jobs_category_fkey FOREIGN KEY (category) REFERENCES public.document_categories(slug);
-
-ALTER TABLE ONLY public.extract_jobs
-    ADD CONSTRAINT extract_jobs_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.documents(id) ON DELETE CASCADE;
-
-ALTER TABLE ONLY public.extract_jobs
-    ADD CONSTRAINT extract_jobs_superseded_by_job_id_fkey FOREIGN KEY (superseded_by_job_id) REFERENCES public.extract_jobs(job_id) ON DELETE SET NULL;
-
-ALTER TABLE ONLY public.extract_jobs
-    ADD CONSTRAINT extract_jobs_watcher_run_id_fkey FOREIGN KEY (watcher_run_id) REFERENCES public.watcher_runs(id) ON DELETE SET NULL;
 
 ALTER TABLE ONLY public.mtg_agenda_items
     ADD CONSTRAINT mtg_agenda_items_meeting_id_fkey FOREIGN KEY (meeting_id) REFERENCES public.mtg_meetings(id) ON DELETE CASCADE;
@@ -856,114 +460,11 @@ ALTER TABLE ONLY public.mtg_meetings
 ALTER TABLE ONLY public.mtg_meetings
     ADD CONSTRAINT mtg_meetings_transcript_vault_id_fkey FOREIGN KEY (transcript_vault_id) REFERENCES public.documents(id);
 
-ALTER TABLE ONLY public.mtg_platform_keys
-    ADD CONSTRAINT mtg_platform_keys_meeting_body_fkey FOREIGN KEY (meeting_id, body_id) REFERENCES public.mtg_meetings(id, body_id) ON DELETE CASCADE;
-
 ALTER TABLE ONLY public.mtg_scheduled_links
     ADD CONSTRAINT mtg_scheduled_links_meeting_id_fkey FOREIGN KEY (meeting_id) REFERENCES public.mtg_meetings(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY public.mtg_transcript_segments
-    ADD CONSTRAINT mtg_transcript_segments_meeting_id_fkey FOREIGN KEY (meeting_id) REFERENCES public.mtg_meetings(id) ON DELETE CASCADE;
-
-ALTER TABLE ONLY public.transcribe_jobs
-    ADD CONSTRAINT transcribe_jobs_meeting_id_fkey FOREIGN KEY (meeting_id) REFERENCES public.mtg_meetings(id) ON DELETE CASCADE;
-
-ALTER TABLE ONLY public.transcribe_jobs
-    ADD CONSTRAINT transcribe_jobs_superseded_by_job_id_fkey FOREIGN KEY (superseded_by_job_id) REFERENCES public.transcribe_jobs(job_id) ON DELETE SET NULL;
-
-ALTER TABLE ONLY public.transcribe_jobs
-    ADD CONSTRAINT transcribe_jobs_transcript_id_fkey FOREIGN KEY (transcript_id) REFERENCES public.documents(id) ON DELETE CASCADE;
-
-ALTER TABLE ONLY public.transcribe_jobs
-    ADD CONSTRAINT transcribe_jobs_watcher_run_id_fkey FOREIGN KEY (watcher_run_id) REFERENCES public.watcher_runs(id) ON DELETE SET NULL;
-
-ALTER TABLE ONLY public.watcher_runs
-    ADD CONSTRAINT watcher_runs_watcher_id_fkey FOREIGN KEY (watcher_id) REFERENCES public.watcher_configs(id) ON DELETE CASCADE;
-
-ALTER TABLE ONLY public.watcher_seen
-    ADD CONSTRAINT watcher_seen_meeting_id_fkey FOREIGN KEY (meeting_id) REFERENCES public.mtg_meetings(id) ON DELETE CASCADE;
-
-ALTER TABLE ONLY public.watcher_seen
-    ADD CONSTRAINT watcher_seen_watcher_id_fkey FOREIGN KEY (watcher_id) REFERENCES public.watcher_configs(id) ON DELETE CASCADE;
-
-ALTER TABLE public.document_page_chunks
-    ADD CONSTRAINT document_page_chunks_pkey PRIMARY KEY (page_id, chunk_index);
-
-ALTER TABLE public.document_page_chunks
-    ADD CONSTRAINT document_page_chunks_page_id_fkey
-    FOREIGN KEY (page_id) REFERENCES public.document_pages(id) ON DELETE CASCADE;
-
-ALTER TABLE ONLY public.mtg_scheduled_retirements
-    ADD CONSTRAINT mtg_scheduled_retirements_body_id_fkey
-    FOREIGN KEY (body_id) REFERENCES public.mtg_bodies(id) ON DELETE CASCADE;
-
 CREATE INDEX idx_documents_doc_tsv
     ON public.documents USING gin (doc_tsv);
-
-CREATE INDEX idx_mtg_scheduled_retirements_body_date
-    ON public.mtg_scheduled_retirements USING btree (body_id, date DESC);
-
-CREATE INDEX idx_mtg_scheduled_retirements_retired_at
-    ON public.mtg_scheduled_retirements USING btree (retired_at DESC);
-
-CREATE INDEX document_page_chunks_p0_embedding
-    ON public.document_page_chunks_p0
-    USING hnsw (embedding halfvec_cosine_ops)
-    WITH (m = 16, ef_construction = 64);
-
-CREATE INDEX document_page_chunks_p1_embedding
-    ON public.document_page_chunks_p1
-    USING hnsw (embedding halfvec_cosine_ops)
-    WITH (m = 16, ef_construction = 64);
-
-CREATE INDEX document_page_chunks_p2_embedding
-    ON public.document_page_chunks_p2
-    USING hnsw (embedding halfvec_cosine_ops)
-    WITH (m = 16, ef_construction = 64);
-
-CREATE INDEX document_page_chunks_p3_embedding
-    ON public.document_page_chunks_p3
-    USING hnsw (embedding halfvec_cosine_ops)
-    WITH (m = 16, ef_construction = 64);
-
-CREATE OR REPLACE FUNCTION public.claim_watcher_run(
-  p_watcher_id integer,
-  p_tenant_id uuid,
-  p_min_interval_minutes integer,
-  p_targeted_platform_keys text[] DEFAULT NULL
-) RETURNS SETOF public.watcher_runs
-    LANGUAGE plpgsql
-    SET search_path TO 'public', 'pg_catalog'
-    AS $$
-BEGIN
-  PERFORM pg_advisory_xact_lock(p_watcher_id);
-
-  RETURN QUERY
-  INSERT INTO watcher_runs (
-    watcher_id, status, items_found, error_message, targeted_platform_keys
-  )
-  SELECT p_watcher_id, 'processing', 0, NULL, p_targeted_platform_keys
-  WHERE EXISTS (
-    SELECT 1 FROM watcher_configs
-     WHERE id = p_watcher_id
-       AND tenant_id = p_tenant_id
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM watcher_runs
-     WHERE watcher_id = p_watcher_id
-       AND ran_at > now() - (p_min_interval_minutes::text || ' minutes')::interval
-  )
-  AND (
-    p_min_interval_minutes = 0
-    OR NOT EXISTS (
-      SELECT 1 FROM watcher_runs
-       WHERE watcher_id = p_watcher_id
-         AND status = 'processing'
-    )
-  )
-  RETURNING watcher_runs.*;
-END;
-$$;
 
 CREATE OR REPLACE FUNCTION public.mtg_attachment_kind(p_parsed text, p_document uuid) RETURNS text
     LANGUAGE sql STABLE
@@ -984,254 +485,6 @@ CREATE OR REPLACE FUNCTION public.mtg_attachment_kind(p_parsed text, p_document 
                             WHERE p.document_id = p_document
                             ORDER BY p.page_number
                             LIMIT 1), '') AS head) first_page
-$$;
-
-CREATE OR REPLACE FUNCTION public.mtg_lock_primary_election(
-  p_body_id integer
-)
-RETURNS void
-LANGUAGE sql
-STRICT
-SET search_path = public, pg_catalog
-AS $$
-  SELECT pg_advisory_xact_lock(1226, p_body_id);
-$$;
-
-CREATE OR REPLACE FUNCTION public.mtg_score_meeting_for_primary(
-  p_name text,
-  p_agenda_item_count integer,
-  p_attachment_count integer
-)
-RETURNS integer
-LANGUAGE sql
-IMMUTABLE
-STRICT
-SET search_path = public, pg_catalog
-AS $$
-  SELECT
-    (CASE
-       WHEN p_agenda_item_count = 0
-        AND p_name ~* '^\s*(?:(?:NOTICE|ORDER) OF ADJOURNMENT|NOTICE OF (?:CANCELLATION|CONTINUANCE|RESCHEDULE)|AMENDMENT TO|ADDENDUM TO|REVISED AGENDA)'
-       THEN -1000
-       ELSE 0
-     END)
-    + (CASE
-         WHEN p_name ~* '\ytest\y|\ystaff training\y|\yfor testing(?:\s+purposes)?\y'
-           OR (
-             p_name ~* '\ytesting\y'
-             AND lower(btrim(regexp_replace(
-                   p_name,
-                   '\y(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|am|pm|city|town|county|council|board|commission|committee|authority|agency|regular|special|closed|session|meeting|granicus|legistar|civicclerk|onbase|primegov|escribe|only|on|at|of|the|[0-9]+)\y|[^a-z]+',
-                   ' ',
-                   'gi'
-                 ))) = 'testing'
-           )
-         THEN -1000
-         ELSE 0
-       END)
-    + (CASE WHEN p_name ~* 'REGULAR' THEN 100 ELSE 0 END)
-    + (CASE WHEN p_name !~* 'SPECIAL|CLOSED' THEN 50 ELSE 0 END)
-    + LEAST(char_length(p_name), 200)
-    + (p_agenda_item_count * 5)
-    + (p_attachment_count * 3);
-$$;
-
-CREATE OR REPLACE FUNCTION public.mtg_redesignate_primary_for_body_date(
-  p_body_id integer,
-  p_date date
-)
-RETURNS integer
-LANGUAGE plpgsql
-SET search_path = public, pg_catalog
-AS $$
-DECLARE
-  v_winner_id integer;
-BEGIN
-  PERFORM mtg_lock_primary_election(p_body_id);
-
-  SELECT m.id
-    INTO v_winner_id
-    FROM mtg_meetings m
-   WHERE m.body_id = p_body_id
-     AND m.date = p_date
-     AND m.agenda_status <> 'scheduled'
-   ORDER BY mtg_score_meeting_for_primary(
-              m.name,
-              (SELECT COUNT(*)::integer FROM mtg_agenda_items ai WHERE ai.meeting_id = m.id),
-              (SELECT COUNT(*)::integer
-                 FROM mtg_attachments a
-                 JOIN mtg_agenda_items ai ON ai.id = a.agenda_item_id
-                WHERE ai.meeting_id = m.id)
-            ) DESC,
-            m.id ASC
-   LIMIT 1;
-
-  IF v_winner_id IS NULL THEN
-    RETURN NULL;
-  END IF;
-
-  UPDATE mtg_meetings
-     SET is_primary = false
-   WHERE body_id = p_body_id
-     AND date = p_date
-     AND is_primary = true
-     AND id <> v_winner_id;
-
-  UPDATE mtg_meetings
-     SET is_primary = true
-   WHERE id = v_winner_id
-     AND is_primary = false;
-
-  RETURN v_winner_id;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.mtg_meeting_types_named(p_text text)
-RETURNS text[]
-LANGUAGE sql
-IMMUTABLE
-STRICT
-SET search_path = public, pg_catalog
-AS $$
-  SELECT ARRAY(
-    SELECT v.t
-      FROM (VALUES
-        (1, 'cancelled',      p_text ~* ('(?:^|[^a-z])cancel|[-' || chr(8211) || ']\s*dark\s*$')),
-        (2, 'continuance',    p_text ~* '(?:^|[^a-z])continu(?:ance|ed)(?![a-z])'),
-        (3, 'closed-session', regexp_replace(p_text, '(?:^|[^a-z])no\s(?:closed|executive)[ _]session(?![a-z])', ' ', 'gi')
-                              ~* '(?:^|[^a-z])(?:closed|executive)[ _]session(?![a-z])'),
-        (4, 'study-session',  p_text ~* '(?:^|[^a-z])(?:study[ _]session|workshop)(?![a-z])'),
-        (5, 'adjourned',      p_text ~* '(?:^|[^a-z])adjourn(?:ed|ment)(?![a-z])'),
-        (6, 'special',        p_text ~* '(?:^|[^a-z])(?:special(?:mtg)?|emergency[ _]meeting)(?![a-z])'),
-        (7, 'regular',        p_text ~* '(?:^|[^a-z])(?:regular|regmtg)(?![a-z])')
-      ) AS v(ord, t, matched)
-     WHERE v.matched
-     ORDER BY v.ord
-  );
-$$;
-
-CREATE OR REPLACE FUNCTION public.mtg_resolve_recording_sitting(
-  p_tenant_id uuid,
-  p_body_id integer,
-  p_date date,
-  p_meeting_type text,
-  p_name text,
-  p_distinct_key_types text[] DEFAULT ARRAY[]::text[],
-  p_distinct_key_values text[] DEFAULT ARRAY[]::text[]
-)
-RETURNS TABLE (
-  outcome text,
-  meeting_id integer,
-  candidate_tier text,
-  candidate_ids integer[]
-)
-LANGUAGE plpgsql
-STABLE
-SET search_path = public, pg_catalog
-AS $$
-DECLARE
-  v_sitting text := CASE
-    WHEN p_meeting_type IN ('regular', 'adjourned', 'continuance') THEN 'regular'
-    ELSE p_meeting_type
-  END;
-  v_row record;
-  v_read text[];
-  v_sittings text[];
-  v_tier_one integer[] := ARRAY[]::integer[];
-  v_unmarked integer[] := ARRAY[]::integer[];
-  v_others integer[] := ARRAY[]::integer[];
-  v_candidates integer[];
-  v_tier text;
-  v_incoming_named text[];
-BEGIN
-  FOR v_row IN
-    SELECT mm.id,
-           mm.meeting_type,
-           mm.name,
-           EXISTS (
-             SELECT 1
-               FROM mtg_platform_keys k
-              WHERE k.meeting_id = mm.id
-                AND k.key_type <> 'youtube_video_id'
-           ) AS is_structural
-      FROM mtg_meetings mm
-     WHERE mm.body_id = p_body_id
-       AND mm.date = p_date
-       AND mm.agenda_status <> 'scheduled'
-       AND mm.meeting_type NOT IN ('cancelled', 'closed-session')
-       AND mm.name !~* 'CANCEL|CLOSED'
-       AND EXISTS (
-         SELECT 1
-           FROM mtg_bodies b
-          WHERE b.id = mm.body_id
-            AND b.tenant_id = p_tenant_id
-       )
-       AND NOT EXISTS (
-         SELECT 1
-           FROM mtg_platform_keys d
-           JOIN unnest(p_distinct_key_types, p_distinct_key_values) AS s(key_type, key_value)
-             ON s.key_type = d.key_type AND s.key_value = d.key_value
-          WHERE d.meeting_id = mm.id
-       )
-     ORDER BY mm.id
-  LOOP
-    IF v_row.is_structural THEN
-      v_read := mtg_meeting_types_named(v_row.name);
-      IF v_row.meeting_type <> 'regular' THEN
-        v_read := array_append(v_read, v_row.meeting_type);
-      END IF;
-    ELSE
-      v_read := ARRAY[v_row.meeting_type];
-    END IF;
-
-    SELECT COALESCE(
-      array_agg(DISTINCT CASE
-        WHEN s IN ('regular', 'adjourned', 'continuance') THEN 'regular'
-        ELSE s
-      END),
-      ARRAY[]::text[]
-    )
-      INTO v_sittings
-      FROM unnest(v_read) AS s;
-
-    IF v_sitting = ANY(v_sittings)
-       OR (v_sitting = 'regular' AND cardinality(v_sittings) = 0) THEN
-      v_tier_one := array_append(v_tier_one, v_row.id);
-    ELSIF cardinality(v_sittings) = 0 THEN
-      v_unmarked := array_append(v_unmarked, v_row.id);
-    ELSIF v_row.is_structural THEN
-      v_others := array_append(v_others, v_row.id);
-    END IF;
-  END LOOP;
-
-  v_candidates := v_tier_one;
-  v_tier := 'of_the_sitting';
-  v_incoming_named := mtg_meeting_types_named(p_name);
-
-  IF cardinality(v_tier_one) = 0 AND v_sitting = 'special' THEN
-    v_candidates := v_unmarked;
-    v_tier := 'naming_none';
-  ELSIF cardinality(v_tier_one) = 0 AND cardinality(v_incoming_named) = 0 THEN
-    v_candidates := v_others;
-    v_tier := 'of_another_sitting';
-  END IF;
-
-  IF cardinality(v_candidates) > 1 THEN
-    RETURN QUERY SELECT 'ambiguous'::text, NULL::integer, v_tier, v_candidates;
-    RETURN;
-  END IF;
-
-  IF cardinality(v_candidates) = 0 THEN
-    IF cardinality(v_others) > 0 THEN
-      RETURN QUERY SELECT 'unmatched'::text, NULL::integer, NULL::text, v_others;
-      RETURN;
-    END IF;
-    RETURN QUERY SELECT 'none'::text, NULL::integer, NULL::text, ARRAY[]::integer[];
-    RETURN;
-  END IF;
-
-  RETURN QUERY SELECT 'match'::text, v_candidates[1], v_tier, v_candidates;
-END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.document_minutes_verified(p_document_id uuid, p_date date) RETURNS boolean
@@ -1503,15 +756,6 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION public.mtg_transcript_segments_tsv_trigger() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  NEW.search_tsv := to_tsvector('english', COALESCE(NEW.text, ''));
-  RETURN NEW;
-END
-$$;
-
 CREATE TRIGGER document_minutes_rule_guard
     BEFORE INSERT OR UPDATE ON public.document_minutes_checks
     FOR EACH ROW EXECUTE FUNCTION public.document_minutes_reject_old_rule();
@@ -1555,57 +799,20 @@ CREATE TRIGGER trg_mtg_meetings_name_tsv
     BEFORE INSERT OR UPDATE OF name ON public.mtg_meetings
     FOR EACH ROW EXECUTE FUNCTION public.mtg_meetings_name_tsv_trigger();
 
-CREATE OR REPLACE FUNCTION public.mtg_meetings_require_platform_key() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'public', 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM mtg_platform_keys
-         WHERE meeting_id = NEW.id
-    ) THEN
-        RAISE EXCEPTION
-            'mtg_meetings.id=% has no mtg_platform_keys row at transaction commit',
-            NEW.id;
-    END IF;
-    RETURN NEW;
-END;
-$$;
 
-CREATE OR REPLACE FUNCTION public.mtg_platform_keys_require_remaining_key() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'public', 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (
-        SELECT 1 FROM mtg_meetings
-         WHERE id = OLD.meeting_id
-    ) AND NOT EXISTS (
-        SELECT 1 FROM mtg_platform_keys
-         WHERE meeting_id = OLD.meeting_id
-    ) THEN
-        RAISE EXCEPTION
-            'mtg_meetings.id=% would be left with no mtg_platform_keys row at transaction commit',
-            OLD.meeting_id;
-    END IF;
-    RETURN OLD;
-END;
-$$;
+CREATE TABLE IF NOT EXISTS public.export_counts (
+    table_name text NOT NULL,
+    city text NOT NULL,
+    n bigint NOT NULL,
+    PRIMARY KEY (table_name, city)
+);
 
-CREATE CONSTRAINT TRIGGER mtg_meetings_require_platform_key_trg
-    AFTER INSERT ON public.mtg_meetings
-    DEFERRABLE INITIALLY DEFERRED
-    FOR EACH ROW EXECUTE FUNCTION public.mtg_meetings_require_platform_key();
+-- Archive database search helper functions .
+-- Single-tenant, read-only public archive: tenant arguments, SECURITY DEFINER,
+-- row_security settings, and tenant_visibility checks are removed. Every table
+-- referenced belongs to the thirteen archive tables in ARCHIVE_TABLES.
 
-CREATE CONSTRAINT TRIGGER mtg_platform_keys_require_remaining_key_trg
-    AFTER DELETE ON public.mtg_platform_keys
-    DEFERRABLE INITIALLY DEFERRED
-    FOR EACH ROW EXECUTE FUNCTION public.mtg_platform_keys_require_remaining_key();
-
-CREATE TRIGGER trg_mtg_transcript_segments_tsv
-    BEFORE INSERT OR UPDATE ON public.mtg_transcript_segments
-    FOR EACH ROW EXECUTE FUNCTION public.mtg_transcript_segments_tsv_trigger();
-
+-- Helper called by _compute_deep_link_seconds to parse [MM:SS] or [HH:MM:SS].
 CREATE OR REPLACE FUNCTION public._ts_to_seconds(p_ts text) RETURNS integer
 LANGUAGE plpgsql
 IMMUTABLE
@@ -1762,6 +969,7 @@ $function$;
 REVOKE ALL ON FUNCTION public.document_resolve_id(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.document_resolve_id(uuid) TO archive_reader;
 
+-- Kept without proconfig and schema-qualified so PostgreSQL inlines it.
 CREATE OR REPLACE FUNCTION public.document_verified_minutes_checks(
   p_document_ids uuid[] DEFAULT NULL
 ) RETURNS TABLE(
@@ -1783,12 +991,14 @@ AS $function$
      AND c.page_count = d.page_count
      AND c.rule_version = d.minutes_rule_version
    WHERE c.reason = 'verified'
+     AND d.minutes_rule_version > 0
      AND (p_document_ids IS NULL OR (d.id = ANY(p_document_ids) AND c.document_id = ANY(p_document_ids)));
 $function$;
 
 REVOKE ALL ON FUNCTION public.document_verified_minutes_checks(uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.document_verified_minutes_checks(uuid[]) TO archive_reader;
 
+-- (supersedes 1181_public_search_parallel_and_servable_scan.sql:63-70)
 CREATE OR REPLACE FUNCTION public.document_minutes_label_verified(
   p_document_id uuid,
   p_label text
@@ -1902,19 +1112,23 @@ BEGIN
   END IF;
 
   RETURN QUERY EXECUTE $query$
-    WITH primary_raw AS MATERIALIZED (
-      SELECT d.id AS document_id, d.category, d.meeting_date,
-             split_part(d.category, '.', 1) AS primary_jur
+    WITH allowed_docs AS MATERIALIZED (
+      SELECT d.id AS document_id, d.category, d.meeting_date
         FROM public.documents d
-       WHERE d.category = ANY($4)
+       WHERE d.category = ANY($3)
+    ),
+    primary_raw AS MATERIALIZED (
+      SELECT ad.document_id, ad.category, ad.meeting_date,
+             split_part(ad.category, '.', 1) AS primary_jur
+        FROM allowed_docs ad
+       WHERE ad.category = ANY($4)
     ),
     link_raw AS MATERIALIZED (
-      SELECT d.id AS document_id, d.category AS doc_category, d.meeting_date AS doc_date,
+      SELECT ad.document_id, ad.category AS doc_category, ad.meeting_date AS doc_date,
              l.category AS link_category, split_part(l.category, '.', 1) AS link_jur
         FROM public.document_category_links l
-        JOIN public.documents d ON d.id = l.document_id
+        JOIN allowed_docs ad ON ad.document_id = l.document_id
        WHERE l.category = ANY($4)
-         AND d.category = ANY($3)
     ),
     minutes_candidates AS MATERIALIZED (
       SELECT pr.document_id FROM primary_raw pr WHERE pr.category LIKE '%.minutes'
@@ -2110,6 +1324,81 @@ $function$;
 REVOKE ALL ON FUNCTION public.document_home_meeting(uuid, date, text[], date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.document_home_meeting(uuid, date, text[], date) TO archive_reader;
 
+-- Set-based batch form of document_home_meeting for archive_search.
+CREATE OR REPLACE FUNCTION public.document_home_meetings(
+  p_document_ids uuid[],
+  p_document_dates date[],
+  p_body_labels text[] DEFAULT NULL,
+  p_floor_date date DEFAULT NULL
+) RETURNS TABLE(document_id uuid, home_meeting_id integer)
+LANGUAGE sql
+STABLE
+PARALLEL SAFE
+SET search_path TO 'public', 'pg_catalog', 'pg_temp'
+AS $function$
+  WITH inp AS MATERIALIZED (
+    SELECT DISTINCT u.document_id, u.meeting_date
+      FROM unnest(p_document_ids, p_document_dates) AS u(document_id, meeting_date)
+     WHERE u.document_id IS NOT NULL
+  ),
+  doc_ids AS MATERIALIZED (
+    SELECT COALESCE(array_agg(i.document_id), ARRAY[]::uuid[]) AS ids
+      FROM inp i
+  ),
+  raw_links AS (
+    SELECT m.agenda_doc_id AS document_id, m.id AS meeting_id,
+           'agenda'::text AS role, 1 AS role_order, NULL::int AS item_id
+      FROM public.mtg_meetings m, doc_ids di
+     WHERE m.agenda_doc_id = ANY(di.ids)
+    UNION
+    SELECT mad.document_id, mad.meeting_id, 'agenda'::text, 1, NULL::int
+      FROM public.mtg_meeting_agenda_docs mad, doc_ids di
+     WHERE mad.document_id = ANY(di.ids)
+    UNION
+    SELECT doc.id, m.id, 'agenda'::text, 1, NULL::int
+      FROM public.documents doc
+      JOIN doc_ids di ON doc.id = ANY(di.ids)
+      JOIN public.mtg_meetings m
+        ON m.agenda_url = doc.source
+       AND m.agenda_url IS NOT NULL
+       AND m.agenda_url <> ''
+      JOIN public.mtg_bodies owner ON owner.id = m.body_id
+     WHERE doc.source <> ''
+       AND doc.category LIKE '%.agenda'
+    UNION
+    SELECT m.minutes_vault_id, m.id, 'minutes'::text, 2, NULL::int
+      FROM public.mtg_meetings m, doc_ids di
+     WHERE m.minutes_vault_id = ANY(di.ids)
+    UNION
+    SELECT m.transcript_vault_id, m.id, 'transcript'::text, 3, NULL::int
+      FROM public.mtg_meetings m, doc_ids di
+     WHERE m.transcript_vault_id = ANY(di.ids)
+    UNION
+    SELECT att.vault_doc_id, filed.meeting_id, 'attachment'::text, 4, filed.id
+      FROM public.mtg_attachments att
+      JOIN doc_ids di ON att.vault_doc_id = ANY(di.ids)
+      JOIN public.mtg_agenda_items filed ON filed.id = att.agenda_item_id
+  )
+  SELECT DISTINCT ON (rl.document_id)
+         rl.document_id,
+         m.id AS home_meeting_id
+    FROM raw_links rl
+    JOIN inp ON inp.document_id = rl.document_id
+    JOIN public.mtg_meetings m ON m.id = rl.meeting_id
+    JOIN public.mtg_bodies b ON b.id = m.body_id
+    LEFT JOIN public.mtg_agenda_items item ON item.id = rl.item_id
+   WHERE (p_body_labels IS NULL OR b.jurisdiction || '.' || b.slug = ANY(p_body_labels))
+     AND (p_floor_date IS NULL OR m.date >= p_floor_date)
+     AND m.agenda_status <> 'scheduled'
+   ORDER BY rl.document_id,
+            rl.role = 'attachment',
+            m.date IS DISTINCT FROM inp.meeting_date,
+            m.date, m.id, rl.role_order, item.position, item.id;
+$function$;
+
+REVOKE ALL ON FUNCTION public.document_home_meetings(uuid[], date[], text[], date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.document_home_meetings(uuid[], date[], text[], date) TO archive_reader;
+
 CREATE OR REPLACE FUNCTION public.public_search_select_doc_pages(
   p_tsquery tsquery,
   p_doc_ids uuid[],
@@ -2254,11 +1543,20 @@ LANGUAGE sql
 STABLE
 PARALLEL RESTRICTED
 AS $function$
-  WITH candidate AS MATERIALIZED (
-    SELECT c.document_id, c.page_number, c.score, c.meeting_date, c.match_count, c.ordinal,
-           public.document_home_meeting(c.document_id, c.meeting_date, p_body_labels, p_floor_date) AS home_meeting_id
+  WITH inp AS MATERIALIZED (
+    SELECT c.document_id, c.page_number, c.score, c.meeting_date, c.match_count, c.ordinal
       FROM unnest(p_documents, p_pages, p_scores, p_dates, p_match_counts)
            WITH ORDINALITY c(document_id, page_number, score, meeting_date, match_count, ordinal)
+  ),
+  home_mtgs AS MATERIALIZED (
+    SELECT hm.document_id, hm.home_meeting_id
+      FROM public.document_home_meetings(p_documents, p_dates, p_body_labels, p_floor_date) hm
+  ),
+  candidate AS MATERIALIZED (
+    SELECT i.document_id, i.page_number, i.score, i.meeting_date, i.match_count, i.ordinal,
+           hm.home_meeting_id
+      FROM inp i
+      LEFT JOIN home_mtgs hm ON hm.document_id = i.document_id
   ),
   grouped AS MATERIALIZED (
     SELECT c.document_id, c.page_number, c.score, c.meeting_date, c.match_count, c.ordinal, c.home_meeting_id,
@@ -2333,9 +1631,17 @@ $function$;
 REVOKE ALL ON FUNCTION public.public_search_page_groups(tsquery, uuid[], integer[], real[], date[], integer[], integer, integer, integer, integer, text[], date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.public_search_page_groups(tsquery, uuid[], integer[], real[], date[], integer[], integer, integer, integer, integer, text[], date) TO archive_reader;
 
+-- Words-only full-text search across public council documents:
+--   * matching_documents and matching_jurisdictions count from documents.doc_tsv @@ p_tsquery
+--     (or document_pages.content_tsv for phrase queries, since doc_tsv is positionless).
+--   * Candidate selection takes the newest matching documents by meeting_date without
+--     reading doc_tsv TOAST blobs; page ranking uses document_pages.content_tsv.
+--   * doc_stats and matching_page_count/matching_pages compute only for returned-page
+--     documents via document_pages_doc_page_unique.
+--   * facet-only minutes queries drop the 1209:349-351 category priority so primary and
+--     attachment minutes order by recorded sitting date DESC (matching sort='date').
 CREATE OR REPLACE FUNCTION public.archive_search(
   p_tsquery text,
-  p_query_embedding halfvec(384),
   p_limit integer,
   p_offset integer,
   p_meeting_date date,
@@ -2372,20 +1678,24 @@ SET jit TO 'off'
 SET max_parallel_workers_per_gather TO '4'
 AS $function$
 DECLARE
-  c_floor_date       CONSTANT DATE := DATE '2020-01-01';
-  c_dense_documents  CONSTANT INT := 300;
-  c_pages_per_dense  CONSTANT INT := 3;
-  c_recent_pages     CONSTANT INT := 800;
-  c_semantic_pages   CONSTANT INT := 200;
-  c_listed_documents CONSTANT INT := 1000;
-  c_group_matches    CONSTANT INT := 3;
-  c_match_pages      CONSTANT INT := 20;
-  v_tsquery          tsquery;
-  v_servable         UUID[];
-  v_servable_dates   DATE[];
-  v_servable_jurs    TEXT[];
-  v_body_labels      TEXT[];
-  v_minutes_only     BOOLEAN;
+  c_floor_date        CONSTANT DATE := DATE '2020-01-01';
+  c_dense_documents   CONSTANT INT := 300;
+  c_pages_per_dense   CONSTANT INT := 3;
+  c_broad_threshold   CONSTANT INT := 5000;
+  c_listed_documents  CONSTANT INT := 1000;
+  c_group_matches     CONSTANT INT := 3;
+  c_match_pages       CONSTANT INT := 20;
+  v_tsquery           tsquery;
+  v_servable          UUID[];
+  v_servable_dates    DATE[];
+  v_servable_jurs     TEXT[];
+  v_body_labels       TEXT[];
+  v_minutes_only      BOOLEAN;
+  v_matched_ids       UUID[];
+  v_candidate_limit   INT;
+  v_pages_per_doc     INT;
+  v_keyword_pages_cte TEXT;
+  v_shown_stats_cte   TEXT;
 BEGIN
   IF p_allowed_categories IS NULL OR cardinality(p_allowed_categories) = 0 THEN
     RAISE EXCEPTION
@@ -2491,14 +1801,45 @@ BEGIN
     RETURN;
   END IF;
 
+  -- Phrase queries (<-> / <N>) need positions; documents.doc_tsv is positionless,
+  -- so route phrase matching through document_pages.content_tsv.
+  IF p_tsquery ~ '<(?:->|[0-9]+)>' THEN
+    IF cardinality(v_servable) <= 500 THEN
+      EXECUTE 'SELECT COALESCE(array_agg(DISTINCT dp.document_id), ARRAY[]::uuid[]) FROM public.document_pages dp WHERE dp.document_id = ANY($1) AND dp.content_tsv @@ $2'
+        INTO v_matched_ids
+        USING v_servable, v_tsquery;
+    ELSE
+      PERFORM set_config('enable_seqscan', 'off', true);
+      PERFORM set_config('work_mem', '32MB', true);
+      EXECUTE 'SELECT COALESCE(array_agg(DISTINCT dp.document_id), ARRAY[]::uuid[]) FROM public.document_pages dp WHERE dp.content_tsv @@ $1'
+        INTO v_matched_ids
+        USING v_tsquery;
+      PERFORM set_config('enable_seqscan', 'on', true);
+    END IF;
+  ELSIF cardinality(v_servable) <= 500 THEN
+    EXECUTE 'SELECT COALESCE(array_agg(d.id), ARRAY[]::uuid[]) FROM public.documents d WHERE d.id = ANY($1) AND d.doc_tsv @@ $2'
+      INTO v_matched_ids
+      USING v_servable, v_tsquery;
+  ELSE
+    -- Dynamic EXECUTE avoids PL/pgSQL switching to a generic seq-scan plan on query #6+.
+    PERFORM set_config('enable_seqscan', 'off', true);
+    PERFORM set_config('work_mem', '32MB', true);
+    EXECUTE 'SELECT COALESCE(array_agg(d.id), ARRAY[]::uuid[]) FROM public.documents d WHERE d.doc_tsv @@ $1'
+      INTO v_matched_ids
+      USING v_tsquery;
+    PERFORM set_config('enable_seqscan', 'on', true);
+  END IF;
+
+  IF cardinality(v_matched_ids) = 0 THEN
+    RETURN;
+  END IF;
+
   IF p_sort = 'date' THEN
     RETURN QUERY EXECUTE $query$
     WITH matched_docs AS MATERIALIZED (
-      SELECT d.id AS document_id, s.meeting_date, s.jurs
-        FROM public.documents d
-        JOIN unnest($2::uuid[], $5::date[], $6::text[]) s(document_id, meeting_date, jurs)
-          ON s.document_id = d.id
-       WHERE d.doc_tsv @@ $1
+      SELECT s.document_id, s.meeting_date, s.jurs
+        FROM unnest($2::uuid[], $5::date[], $6::text[]) s(document_id, meeting_date, jurs)
+        JOIN unnest($12::uuid[]) m(document_id) ON m.document_id = s.document_id
     ),
     totals AS (
       SELECT count(*)::bigint AS matching_documents,
@@ -2507,16 +1848,26 @@ BEGIN
                 CROSS JOIN LATERAL unnest(string_to_array(dj.jurs, ',')) city) AS matching_jurisdictions
         FROM matched_docs
     ),
-    listed AS MATERIALIZED (
-      SELECT md.document_id, md.meeting_date,
-             row_number() OVER (ORDER BY md.meeting_date DESC NULLS LAST, md.document_id) AS ordinal,
-             public.document_home_meeting(md.document_id, md.meeting_date, $7, $8) AS home_meeting_id
+    listed_raw AS MATERIALIZED (
+      SELECT md0.document_id, md0.meeting_date,
+             row_number() OVER (ORDER BY md0.meeting_date DESC NULLS LAST, md0.document_id) AS ordinal
+        FROM matched_docs md0
+       ORDER BY md0.meeting_date DESC NULLS LAST, md0.document_id
+       LIMIT $9
+    ),
+    home_mtgs AS MATERIALIZED (
+      SELECT hm.document_id, hm.home_meeting_id
         FROM (
-          SELECT md0.document_id, md0.meeting_date
-            FROM matched_docs md0
-           ORDER BY md0.meeting_date DESC NULLS LAST, md0.document_id
-           LIMIT $9
-        ) md
+          SELECT COALESCE(array_agg(lr.document_id), ARRAY[]::uuid[]) AS ids,
+                 COALESCE(array_agg(lr.meeting_date), ARRAY[]::date[]) AS dates
+            FROM listed_raw lr
+        ) arr
+        CROSS JOIN LATERAL public.document_home_meetings(arr.ids, arr.dates, $7, $8) hm
+    ),
+    listed AS MATERIALIZED (
+      SELECT lr.document_id, lr.meeting_date, lr.ordinal, hm.home_meeting_id
+        FROM listed_raw lr
+        LEFT JOIN home_mtgs hm ON hm.document_id = lr.document_id
     ),
     grouped AS MATERIALIZED (
       SELECT l.document_id, l.meeting_date, l.ordinal, l.home_meeting_id,
@@ -2551,14 +1902,18 @@ BEGIN
     ),
     shown_page_stats AS MATERIALIZED (
       SELECT sd.document_id,
-             min(dp.page_number) AS first_page,
-             count(*)::integer AS matching_page_count,
-             (array_agg(dp.page_number ORDER BY dp.page_number))[1:$11] AS matching_pages
+             st.first_page,
+             st.matching_page_count,
+             st.matching_pages
         FROM shown_doc_ids sd
-        JOIN public.document_pages dp
-          ON dp.document_id = sd.document_id
-         AND dp.content_tsv @@ $1
-       GROUP BY sd.document_id
+        CROSS JOIN LATERAL (
+          SELECT min(dp.page_number) AS first_page,
+                 count(*)::integer AS matching_page_count,
+                 (array_agg(dp.page_number ORDER BY dp.page_number))[1:$11] AS matching_pages
+            FROM public.document_pages dp
+           WHERE dp.document_id = sd.document_id
+             AND (dp.content_tsv || ''::tsvector) @@ $1
+        ) st
     )
     SELECT
       d.title,
@@ -2597,17 +1952,95 @@ BEGIN
     ORDER BY s.group_ordinal, s.ordinal
     $query$
     USING v_tsquery, v_servable, p_offset, p_limit, v_servable_dates, v_servable_jurs,
-          v_body_labels, c_floor_date, c_listed_documents, c_group_matches, c_match_pages;
+          v_body_labels, c_floor_date, c_listed_documents, c_group_matches, c_match_pages,
+          v_matched_ids;
     RETURN;
   END IF;
 
-  RETURN QUERY EXECUTE $query$
+  -- Above the broad threshold (5,000+ matching docs), force per-document
+  -- index scans via document_pages_doc_page_unique so correlated multi-word
+  -- queries (e.g. "accessory dwelling units") do not trigger corpus-wide GIN
+  -- heap scans. Below it, scan idx_document_pages_tsv once and reuse
+  -- keyword_pages_ranked for shown_page_stats.
+  IF cardinality(v_matched_ids) >= c_broad_threshold THEN
+    v_candidate_limit := LEAST(
+      c_dense_documents,
+      GREATEST(60, (COALESCE(p_offset, 0) + COALESCE(p_limit, 20)) * 3)
+    );
+    v_pages_per_doc := CASE WHEN cardinality(v_matched_ids) >= 50000 THEN 1 ELSE 2 END;
+    v_keyword_pages_cte := $cte$
+    keyword_pages AS (
+      SELECT cd.document_id, cd.meeting_date, kp.page_number, kp.page_rank
+        FROM candidate_docs cd
+        CROSS JOIN LATERAL (
+          SELECT dp.page_number, ts_rank(dp.content_tsv, $1) AS page_rank
+            FROM public.document_pages dp
+           WHERE dp.document_id = cd.document_id
+             AND (dp.content_tsv || ''::tsvector) @@ $1
+           ORDER BY dp.page_number
+           LIMIT $6
+        ) kp
+    )
+    $cte$;
+    v_shown_stats_cte := $cte$
+    shown_doc_ids AS MATERIALIZED (
+      SELECT DISTINCT s.document_id FROM shown s
+    ),
+    shown_page_stats AS MATERIALIZED (
+      SELECT sd.document_id,
+             st.matching_page_count,
+             st.matching_pages
+        FROM shown_doc_ids sd
+        CROSS JOIN LATERAL (
+          SELECT count(*)::integer AS matching_page_count,
+                 (array_agg(dp.page_number ORDER BY dp.page_number))[1:$12] AS matching_pages
+            FROM public.document_pages dp
+           WHERE dp.document_id = sd.document_id
+             AND (dp.content_tsv || ''::tsvector) @@ $1
+        ) st
+    )
+    $cte$;
+  ELSE
+    v_candidate_limit := c_dense_documents;
+    v_pages_per_doc := c_pages_per_dense;
+    v_keyword_pages_cte := $cte$
+    candidate_doc_ids AS MATERIALIZED (
+      SELECT COALESCE(array_agg(cd.document_id), ARRAY[]::uuid[]) AS ids
+        FROM candidate_docs cd
+    ),
+    keyword_pages_ranked AS MATERIALIZED (
+      SELECT dp.document_id, dp.page_number, dp.content_tsv,
+             row_number() OVER (PARTITION BY dp.document_id ORDER BY dp.page_number) AS rn
+        FROM candidate_doc_ids cdi
+        JOIN public.document_pages dp
+          ON dp.document_id = ANY(cdi.ids)
+         AND dp.content_tsv @@ $1
+    ),
+    keyword_pages AS (
+      SELECT kp.document_id, cd.meeting_date, kp.page_number,
+             ts_rank(kp.content_tsv, $1) AS page_rank
+        FROM keyword_pages_ranked kp
+        JOIN candidate_docs cd ON cd.document_id = kp.document_id
+       WHERE kp.rn <= $6
+    )
+    $cte$;
+    v_shown_stats_cte := $cte$
+    shown_page_stats AS MATERIALIZED (
+      SELECT kp.document_id,
+             count(*)::integer AS matching_page_count,
+             (array_agg(kp.page_number ORDER BY kp.page_number))[1:$12] AS matching_pages
+        FROM keyword_pages_ranked kp
+       WHERE kp.document_id IN (SELECT s.document_id FROM shown s)
+       GROUP BY kp.document_id
+    )
+    $cte$;
+  END IF;
+
+  RETURN QUERY EXECUTE format($query$
   WITH matched_docs AS MATERIALIZED (
-    SELECT d.id AS document_id, d.doc_tsv, s.meeting_date, s.jurs
-      FROM public.documents d
-      JOIN unnest($2::uuid[], $10::date[], $11::text[]) s(document_id, meeting_date, jurs)
-        ON s.document_id = d.id
-     WHERE d.doc_tsv @@ $1
+    SELECT s.document_id, s.meeting_date, s.jurs
+      FROM unnest($2::uuid[], $7::date[], $8::text[]) s(document_id, meeting_date, jurs)
+      JOIN unnest($13::uuid[]) m(document_id) ON m.document_id = s.document_id
   ),
   totals AS (
     SELECT count(*)::bigint AS matching_documents,
@@ -2616,89 +2049,51 @@ BEGIN
               CROSS JOIN LATERAL unnest(string_to_array(dj.jurs, ',')) city) AS matching_jurisdictions
       FROM matched_docs
   ),
-  top_keyword_docs AS (
-    SELECT md.document_id
-      FROM matched_docs md
-     ORDER BY ts_rank(md.doc_tsv, $1) DESC, md.meeting_date DESC NULLS LAST, md.document_id
-     LIMIT $6
-  ),
-  recent_docs AS (
-    SELECT md.document_id
+  candidate_docs AS MATERIALIZED (
+    SELECT md.document_id, md.meeting_date
       FROM matched_docs md
      ORDER BY md.meeting_date DESC NULLS LAST, md.document_id
-     LIMIT $6
+     LIMIT $5
   ),
-  candidate_docs AS MATERIALIZED (
-    SELECT document_id FROM top_keyword_docs
-    UNION
-    SELECT document_id FROM recent_docs
-  ),
-  keyword_pages AS (
-    SELECT cd.document_id, cand.page_id
-      FROM candidate_docs cd
-      CROSS JOIN LATERAL (
-        SELECT dp.id AS page_id
-          FROM public.document_pages dp
-         WHERE dp.document_id = cd.document_id
-           AND dp.content_tsv @@ $1
-         ORDER BY dp.page_number
-         LIMIT $7
-      ) cand
-  ),
-  nearest AS (
-    SELECT dpc.page_id, dpc.embedding <=> $3 AS distance
-      FROM public.document_page_chunks dpc
-     WHERE $3 IS NOT NULL
-       AND dpc.embedding IS NOT NULL
-     ORDER BY dpc.embedding <=> $3
-     LIMIT $9
-  ),
-  near_pages AS (
-    SELECT dp.id AS page_id,
-           ROW_NUMBER() OVER (ORDER BY n.distance, dp.id) AS semantic_rank
-      FROM nearest n
-      JOIN public.document_pages dp ON dp.id = n.page_id
-      JOIN matched_docs md ON md.document_id = dp.document_id
-     WHERE dp.content_tsv @@ $1
-  ),
-  candidates AS (
-    SELECT kp.page_id FROM keyword_pages kp
-    UNION
-    SELECT np.page_id FROM near_pages np
-  ),
+  %s,
   keyword AS (
-    SELECT c.page_id, dp.document_id, dp.page_number,
+    SELECT kp.document_id, kp.meeting_date, kp.page_number,
            ROW_NUMBER() OVER (
-             ORDER BY ts_rank(dp.content_tsv, $1) DESC, dp.document_id, dp.page_number
+             ORDER BY kp.page_rank DESC, kp.document_id, kp.page_number
            ) AS keyword_rank
-      FROM candidates c
-      JOIN public.document_pages dp ON dp.id = c.page_id
-  ),
-  merged AS (
-    SELECT k.page_id, k.document_id, k.page_number,
-           (3.0 / (60 + k.keyword_rank) + COALESCE(1.0 / (60 + np.semantic_rank), 0))::real AS rrf_score
-      FROM keyword k
-      LEFT JOIN near_pages np ON np.page_id = k.page_id
+      FROM keyword_pages kp
   ),
   ranked AS (
-    SELECT m.page_id, m.document_id, m.page_number, m.rrf_score,
-           ROW_NUMBER() OVER (PARTITION BY m.document_id ORDER BY m.rrf_score DESC, m.page_number) AS doc_rn
-      FROM merged m
+    SELECT k.document_id, k.meeting_date, k.page_number,
+           (3.0 / (60 + k.keyword_rank))::real AS rrf_score,
+           ROW_NUMBER() OVER (
+             PARTITION BY k.document_id
+             ORDER BY k.keyword_rank ASC, k.page_number ASC
+           ) AS doc_rn
+      FROM keyword k
   ),
-  ranked_top AS (
-    SELECT r.document_id, r.page_number, r.rrf_score
+  deduped_raw AS MATERIALIZED (
+    SELECT r.document_id, r.page_number, r.rrf_score, r.meeting_date,
+           row_number() OVER (
+             ORDER BY r.rrf_score DESC, r.meeting_date DESC NULLS LAST, r.document_id
+           ) AS ordinal
       FROM ranked r
      WHERE r.doc_rn = 1
-     LIMIT ($6 + $8 + $9)
+  ),
+  home_mtgs AS MATERIALIZED (
+    SELECT hm.document_id, hm.home_meeting_id
+      FROM (
+        SELECT COALESCE(array_agg(dr.document_id), ARRAY[]::uuid[]) AS ids,
+               COALESCE(array_agg(dr.meeting_date), ARRAY[]::date[]) AS dates
+          FROM deduped_raw dr
+      ) arr
+      CROSS JOIN LATERAL public.document_home_meetings(arr.ids, arr.dates, $9, $10) hm
   ),
   deduped AS MATERIALIZED (
-    SELECT r.document_id, r.page_number, r.rrf_score, md.meeting_date,
-           row_number() OVER (
-             ORDER BY r.rrf_score DESC, md.meeting_date DESC NULLS LAST, r.document_id
-           ) AS ordinal,
-           public.document_home_meeting(r.document_id, md.meeting_date, $12, $13) AS home_meeting_id
-      FROM ranked_top r
-      JOIN matched_docs md ON md.document_id = r.document_id
+    SELECT dr.document_id, dr.page_number, dr.rrf_score, dr.meeting_date, dr.ordinal,
+           hm.home_meeting_id
+      FROM deduped_raw dr
+      LEFT JOIN home_mtgs hm ON hm.document_id = dr.document_id
   ),
   grouped AS MATERIALIZED (
     SELECT d.document_id, d.page_number, d.rrf_score, d.meeting_date, d.ordinal, d.home_meeting_id,
@@ -2720,27 +2115,15 @@ BEGIN
     SELECT DISTINCT g.group_ordinal
       FROM grouped g
      ORDER BY g.group_ordinal
-    OFFSET $4 LIMIT $5
+    OFFSET $3 LIMIT $4
   ),
   shown AS MATERIALIZED (
     SELECT g.*
       FROM grouped g
       JOIN page_groups pg ON pg.group_ordinal = g.group_ordinal
-     WHERE g.match_rank <= $14
+     WHERE g.match_rank <= $11
   ),
-  shown_doc_ids AS MATERIALIZED (
-    SELECT DISTINCT s.document_id FROM shown s
-  ),
-  shown_page_stats AS MATERIALIZED (
-    SELECT sd.document_id,
-           count(*)::integer AS matching_page_count,
-           (array_agg(dp.page_number ORDER BY dp.page_number))[1:$15] AS matching_pages
-      FROM shown_doc_ids sd
-      JOIN public.document_pages dp
-        ON dp.document_id = sd.document_id
-       AND dp.content_tsv @@ $1
-     GROUP BY sd.document_id
-  )
+  %s
   SELECT
     d.title,
     s.document_id,
@@ -2750,12 +2133,12 @@ BEGIN
     counted.total_count,
     d.category,
     d.source,
-    CASE WHEN d.category LIKE '%.transcript'
+    CASE WHEN d.category LIKE '%%.transcript'
       THEN substring(dp.content from '\[(\d{1,2}:\d{2}(?::\d{2})?)\]') ELSE NULL END AS first_page_timestamp,
-    CASE WHEN d.category LIKE '%.transcript'
+    CASE WHEN d.category LIKE '%%.transcript'
       THEN public._compute_deep_link_seconds(dp.content, hd.snippet) ELSE NULL END AS deep_link_seconds,
     s.meeting_date,
-    public.document_meeting_links(s.document_id, $12, $13) AS meeting_links,
+    public.document_meeting_links(s.document_id, $9, $10) AS meeting_links,
     s.home_meeting_id,
     s.group_match_count,
     counted.total_groups,
@@ -2776,18 +2159,19 @@ BEGIN
       'StartSel=<<, StopSel=>>, MaxWords=120, MinWords=80, ShortWord=3, MaxFragments=0') AS snippet
   ) hd
   ORDER BY s.group_ordinal, s.ordinal
-  $query$
-  USING v_tsquery, v_servable, p_query_embedding,
-        p_offset, p_limit,
-        c_dense_documents, c_pages_per_dense, c_recent_pages, c_semantic_pages,
+  $query$, v_keyword_pages_cte, v_shown_stats_cte)
+  USING v_tsquery, v_servable, p_offset, p_limit,
+        v_candidate_limit, v_pages_per_doc,
         v_servable_dates, v_servable_jurs, v_body_labels, c_floor_date,
-        c_group_matches, c_match_pages;
+        c_group_matches, c_match_pages, v_matched_ids;
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.archive_search(text, halfvec(384), integer, integer, date, text, text[], text, text[], text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.archive_search(text, halfvec(384), integer, integer, date, text, text[], text, text[], text) TO archive_reader;
+REVOKE ALL ON FUNCTION public.archive_search(text, integer, integer, date, text, text[], text, text[], text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.archive_search(text, integer, integer, date, text, text[], text, text[], text) TO archive_reader;
 
+-- Single-tenant public archive catalog with recorded-sitting
+-- freshness for minutes categories (oldest_meeting_date, newest_meeting_date).
 CREATE OR REPLACE FUNCTION public.archive_catalog(
   p_allowed_categories text[]
 ) RETURNS TABLE(

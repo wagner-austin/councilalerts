@@ -1,4 +1,4 @@
-import { MeetingType } from "@councilalerts/civic-sources";
+import { MeetingType } from "@councilalerts/public-portal";
 import { PublicSearchSort } from "@councilalerts/db";
 import type { MeetingLink, PublicSearchMatch } from "@councilalerts/db";
 import { describe, expect, it } from "vitest";

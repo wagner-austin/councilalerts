@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SCORECARD_FLOOR_DATE } from "@councilalerts/civic-sources";
+import { SCORECARD_FLOOR_DATE } from "../src/index.js";
 import { isWithinPublicPortalWindow } from "../src/public-portal.js";
 
 describe("isWithinPublicPortalWindow", () => {

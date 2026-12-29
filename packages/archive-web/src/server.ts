@@ -5,7 +5,6 @@ import { Pool } from "pg";
 import { requireSiteOrigin } from "@councilalerts/shared";
 import { formatErrorChain } from "@councilalerts/public-search-core";
 import type { PublicSearchReads } from "@councilalerts/public-search-core";
-import { createArchiveEmbedQuery } from "./embed.js";
 import {
   handleArchiveMcpRequest,
   isArchiveMcpUrl,
@@ -57,9 +56,6 @@ export interface ArchiveServerOptions extends ArchiveRouteOptions {
 
 export interface ArchiveRuntimeFactories {
   readonly createPool?: (config: ArchiveServerConfig) => ClosableArchivePool;
-  readonly createEmbedQuery?: (
-    env: Readonly<Record<string, string | undefined>>,
-  ) => (text: string) => Promise<string | undefined>;
   readonly readFile?: ReadTextFileFn;
   readonly log?: (...args: readonly unknown[]) => void;
   readonly routeOptions?: ArchiveServerOptions;
@@ -243,11 +239,7 @@ export async function runArchiveServerFromProcess(
     factories.createPool !== undefined
       ? factories.createPool(config)
       : new Pool({ connectionString: config.databaseUrl, max: config.poolMax });
-  const embedQuery =
-    factories.createEmbedQuery !== undefined
-      ? factories.createEmbedQuery(proc.env)
-      : createArchiveEmbedQuery(proc.env);
-  const reads = createArchiveReads(() => pool, embedQuery, log);
+  const reads = createArchiveReads(() => pool, log);
   const running = await startArchiveServer(
     config.listen,
     reads,

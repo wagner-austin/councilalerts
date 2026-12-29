@@ -1,4 +1,4 @@
-import { MeetingType } from "@councilalerts/civic-sources";
+import { MeetingType } from "@councilalerts/public-portal";
 import { MeetingLinkRole } from "@councilalerts/db";
 import type {
   Document,

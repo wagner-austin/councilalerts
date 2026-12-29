@@ -18,8 +18,6 @@ import type {
   PublicSearchReads,
 } from "@councilalerts/public-search-core";
 
-export const ARCHIVE_HNSW_EF_SEARCH = 200;
-
 const PG_QUERY_CANCELED_CODE = "57014";
 
 const PG_STATEMENT_TIMEOUT_MESSAGE = "canceling statement due to statement timeout";
@@ -46,18 +44,21 @@ function isPgCanceledError(err: unknown): boolean {
   return code === PG_QUERY_CANCELED_CODE;
 }
 
+async function noQueryEmbedding(): Promise<undefined> {
+  return undefined;
+}
+
 export function createArchiveReads<TPool extends ArchiveQueryPool = Pool>(
   getPool: () => TPool,
-  embedQuery: (text: string) => Promise<string | undefined>,
   log: (...args: readonly unknown[]) => void,
 ): PublicSearchReads<TPool> {
   return {
     getPool,
-    embedQuery,
+    embedQuery: noQueryEmbedding,
     searchPublicPool: async (
       pool,
       tsquery,
-      queryEmbedding,
+      _queryEmbedding,
       limit,
       offset,
       meetingDate,
@@ -79,12 +80,10 @@ export function createArchiveReads<TPool extends ArchiveQueryPool = Pool>(
           "SELECT set_config('statement_timeout', $1, TRUE)",
           [`${String(timeoutMs)}ms`],
         );
-        await client.query(`SET LOCAL hnsw.ef_search = ${String(ARCHIVE_HNSW_EF_SEARCH)}`);
         const result = await client.query(
-          "SELECT * FROM archive_search($1, $2::halfvec(384), $3, $4, $5::date, $6, $7::text[], $8, $9::text[], $10)",
+          "SELECT * FROM archive_search($1, $2, $3, $4::date, $5, $6::text[], $7, $8::text[], $9)",
           [
             tsquery,
-            queryEmbedding ?? null,
             limit,
             offset,
             meetingDate ?? null,

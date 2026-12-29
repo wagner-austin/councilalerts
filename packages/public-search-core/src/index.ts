@@ -127,7 +127,7 @@ export {
 
 export {
   SCORECARD_FLOOR_DATE,
-} from "@councilalerts/civic-sources";
+} from "@councilalerts/public-portal";
 
 export {
   PublicSearchSort,
