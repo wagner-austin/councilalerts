@@ -179,7 +179,6 @@ export const PUBLISHED_JURISDICTIONS: readonly PublishedJurisdiction[] = [
   },
 ];
 
-export const WITHHELD_JURISDICTIONS: readonly string[] = [];
 
 export const PUBLIC_PORTAL_JURISDICTIONS: readonly string[] =
   PUBLISHED_JURISDICTIONS.map((entry) => entry.jurisdiction);
