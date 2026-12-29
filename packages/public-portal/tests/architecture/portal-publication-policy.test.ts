@@ -26,7 +26,6 @@ import {
 import {
   CategorySlug,
   PUBLIC_PORTAL_JURISDICTIONS,
-  WITHHELD_JURISDICTIONS,
   isMember,
 } from "@councilalerts/shared";
 import {
@@ -64,7 +63,6 @@ describe("public portal — publication policy is deny-by-default", () => {
     ].sort();
     const classified = new Set([
       ...PUBLIC_PORTAL_JURISDICTIONS,
-      ...WITHHELD_JURISDICTIONS,
     ]);
     expect(categoryJurisdictions.filter((j) => !classified.has(j))).toEqual([]);
     expect(
