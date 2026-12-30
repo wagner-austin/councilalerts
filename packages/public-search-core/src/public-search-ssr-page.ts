@@ -30,7 +30,9 @@ export function resultsCountLine(
   subject: string,
 ): string {
   const matched = response.matchingDocuments;
-  const line = `${matched.toLocaleString("en-US")} matching document${matched === 1 ? "" : "s"} for ${subject}`;
+  const capped = response.matchingDocumentsCapped === true;
+  const plural = matched === 1 && !capped ? "" : "s";
+  const line = `${matched.toLocaleString("en-US")}${capped ? "+" : ""} matching document${plural} for ${subject}`;
   if (matched <= response.totalMatches) {
     return line;
   }

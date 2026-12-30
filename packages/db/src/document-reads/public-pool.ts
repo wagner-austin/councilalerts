@@ -61,6 +61,7 @@ export interface PublicPoolSearchResult extends PaginatedQueryResult<PublicSearc
   readonly totalGroups: number;
   readonly matchingDocuments: number;
   readonly matchingJurisdictions: number;
+  readonly matchingDocumentsCapped?: boolean;
 }
 
 export async function searchDocumentsPublicPool(

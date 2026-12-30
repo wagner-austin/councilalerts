@@ -76,6 +76,8 @@ export interface PublicSearchResponseJson {
 
   readonly matchingDocuments: number;
 
+  readonly matchingDocumentsCapped?: boolean;
+
   readonly matchingJurisdictions: number;
 
   readonly sort: PublicSearchSort;
@@ -160,6 +162,8 @@ export interface PublicSearchAnswer {
 
   readonly matchingDocuments: number;
 
+  readonly matchingDocumentsCapped?: boolean;
+
   readonly matchingJurisdictions: number;
   readonly sort: PublicSearchSort;
   readonly wordsTooCommon: boolean;
@@ -187,6 +191,7 @@ export function encodePublicSearchResponse(
     totalGroups: answer.totalGroups,
     totalMatches: answer.totalMatches,
     matchingDocuments: answer.matchingDocuments,
+    ...(answer.matchingDocumentsCapped === true ? { matchingDocumentsCapped: true } : {}),
     matchingJurisdictions: answer.matchingJurisdictions,
     sort: answer.sort,
     wordsTooCommon: answer.wordsTooCommon,

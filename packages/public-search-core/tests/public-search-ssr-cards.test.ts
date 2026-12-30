@@ -222,4 +222,16 @@ describe("resultsCountLine for a bounded listing", () => {
       "67,239 matching documents for x; the 1,000 most relevant are listed",
     );
   });
+
+  it("marks a capped broad multi-word count with a plus sign", () => {
+    const capped = {
+      ...page([], PublicSearchSort.Date),
+      totalMatches: 314,
+      matchingDocuments: 314,
+      matchingDocumentsCapped: true,
+    };
+    expect(resultsCountLine(capped, "&ldquo;rent control&rdquo;")).toBe(
+      "314+ matching documents for &ldquo;rent control&rdquo;",
+    );
+  });
 });
