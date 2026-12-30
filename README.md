@@ -8,7 +8,12 @@ Public full-text search portal for Orange County city council agendas, minutes, 
 docker compose up --build -d
 ```
 
-The site listens on `http://127.0.0.1:8080` by default. Configure `SITE_ORIGIN`, `SEARCH_PORT`, `REDIRECT_HOSTS`, `POSTGRES_DATA_DIR`, or `--profile tunnel` with `CLOUDFLARED_DIR` in a local `.env` file.
+The site listens on `http://127.0.0.1:8080` by default. Optional settings live in a local `.env` file:
+
+- Site: `SITE_ORIGIN`, `SEARCH_BIND`, `SEARCH_PORT`, `REDIRECT_HOSTS`
+- Postgres: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DATA_DIR`, `POSTGRES_SHARED_BUFFERS`, `POSTGRES_EFFECTIVE_CACHE_SIZE`
+- Read-only database connection: `ARCHIVE_DATABASE_URL`, `ARCHIVE_DATABASE_URL_FILE`, `ARCHIVE_READER_DSN_FILE`
+- Optional tunnel (`docker compose --profile tunnel up --build -d`): `CLOUDFLARED_DIR`
 
 ## Load the Database From an Export
 
