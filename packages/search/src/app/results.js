@@ -157,7 +157,7 @@ function noResultsText(data) {
 }
 
 export function renderResults(data, elapsed) {
-    showSortOrder(data.sort === "date" ? "date" : "");
+    showSortOrder(data.sort === "relevance" ? "relevance" : "");
     if (data.totalGroups === 0) {
         resultsDiv.innerHTML = scopeSlot(data.offset) + relaxedNotice(data) +
             '<div class="results-meta"><span id="filter-chips">' + activeFilterChips() + "</span></div>" +

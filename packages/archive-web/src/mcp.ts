@@ -86,7 +86,7 @@ const SEARCH_INPUT_SCHEMA = z
       .optional(),
     sort: z
       .enum(["relevance", "date"])
-      .describe("Result ordering: relevance or date.")
+      .describe("Result ordering: date (newest first, default) or relevance.")
       .optional(),
     ...listPageFields({
       defaultLimit: DEFAULT_SEARCH_LIMIT,

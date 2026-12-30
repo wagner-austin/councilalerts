@@ -144,7 +144,7 @@
         <li><code>body</code> &mdash; optional. Body slug from the catalog, e.g. <code>council</code>. Combine with <code>jurisdiction</code>; body slugs repeat across agencies.</li>
         <li><code>type</code> &mdash; optional. Document type slug from the catalog, e.g. <code>minutes</code>.</li>
         <li><code>date</code> &mdash; optional. <code>YYYY-MM-DD</code> meeting date. Undated documents (ordinances, standalone fiscal documents) never match it.</li>
-        <li><code>sort</code> &mdash; optional. <code>relevance</code> or <code>date</code>. <code>date</code> lists the newest 1,000 matching documents, newest meeting first, grouped by meeting. Omitted, it is relevance unless <code>q</code> carries <code>latest</code>, <code>newest</code>, <code>recent</code> or <code>last</code>, which ask for date order and are not searched for themselves; <code>q=latest</code> alone lists the newest documents.</li>
+        <li><code>sort</code> &mdash; optional. <code>date</code> (default) or <code>relevance</code>. <code>date</code> lists the newest matching documents, newest meeting first, grouped by meeting; multi-word and quoted-phrase queries require all words to appear on the same page (and adjacent in order inside quotes). <code>relevance</code> ranks candidates by keyword density. Words such as <code>latest</code>, <code>newest</code>, <code>recent</code> or <code>last</code> in <code>q</code> are stripped as sort hints; <code>q=latest</code> alone lists the newest documents.</li>
         <li><code>limit</code> &mdash; optional, default 20, max 50. How many groups (meetings) a page holds.</li>
         <li><code>offset</code> &mdash; optional, default 0. The index of the page's first group.</li>
     </ul>

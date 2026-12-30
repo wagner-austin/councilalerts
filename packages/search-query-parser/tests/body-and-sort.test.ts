@@ -167,4 +167,19 @@ describe("parseSearchQuery — sort-hint stopwords", () => {
     expect(a.jurisdiction).toBe(b.jurisdiction);
     expect(a.bodyPattern).toBe(b.bodyPattern);
   });
+
+  it("keeps quoted phrases intact without stripping facet or sort-hint words inside quotes", () => {
+    const phraseWithFacet = parseSearchQuery('irvine "city council" "brown act"');
+    expect(phraseWithFacet.jurisdiction).toBe("irvine");
+    expect(phraseWithFacet.bodyPattern).toBeUndefined();
+    expect(phraseWithFacet.textForFts).toBe('"city council" "brown act"');
+
+    const phraseWithSortWord = parseSearchQuery('"last meeting"');
+    expect(phraseWithSortWord.textForFts).toBe('"last meeting"');
+    expect(phraseWithSortWord.sortByDate).toBe(false);
+
+    const unclosed = parseSearchQuery('irvine "affordable housing');
+    expect(unclosed.jurisdiction).toBe("irvine");
+    expect(unclosed.textForFts).toBe('"affordable housing');
+  });
 });

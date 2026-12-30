@@ -879,6 +879,7 @@ DECLARE
   c_group_matches     CONSTANT INT := 3;
   c_match_pages       CONSTANT INT := 20;
   v_tsquery           tsquery;
+  v_pre_tsquery       tsquery;
   v_servable          UUID[];
   v_servable_dates    DATE[];
   v_servable_jurs     TEXT[];
@@ -908,6 +909,10 @@ BEGIN
 
   IF p_tsquery IS NOT NULL AND length(p_tsquery) > 0 THEN
     v_tsquery := to_tsquery('english', p_tsquery);
+    -- documents.doc_tsv is positionless, so strip phrase operators (<-> / <N>) to &
+    -- for the document-level prefilter; document_pages.content_tsv enforces exact
+    -- phrase adjacency and same-page co-occurrence below.
+    v_pre_tsquery := regexp_replace(v_tsquery::text, '<(?:-|[0-9]+)>', '&', 'g')::tsquery;
   END IF;
 
   SELECT COALESCE(array_agg(selected.document_id), ARRAY[]::uuid[]),
@@ -994,32 +999,17 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Phrase queries (<-> / <N>) need positions; documents.doc_tsv is positionless,
-  -- so route phrase matching through document_pages.content_tsv.
-  IF p_tsquery ~ '<(?:->|[0-9]+)>' THEN
-    IF cardinality(v_servable) <= 500 THEN
-      EXECUTE 'SELECT COALESCE(array_agg(DISTINCT dp.document_id), ARRAY[]::uuid[]) FROM public.document_pages dp WHERE dp.document_id = ANY($1) AND dp.content_tsv @@ $2'
-        INTO v_matched_ids
-        USING v_servable, v_tsquery;
-    ELSE
-      PERFORM set_config('enable_seqscan', 'off', true);
-      PERFORM set_config('work_mem', '32MB', true);
-      EXECUTE 'SELECT COALESCE(array_agg(DISTINCT dp.document_id), ARRAY[]::uuid[]) FROM public.document_pages dp WHERE dp.content_tsv @@ $1'
-        INTO v_matched_ids
-        USING v_tsquery;
-      PERFORM set_config('enable_seqscan', 'on', true);
-    END IF;
-  ELSIF cardinality(v_servable) <= 500 THEN
+  IF cardinality(v_servable) <= 500 THEN
     EXECUTE 'SELECT COALESCE(array_agg(d.id), ARRAY[]::uuid[]) FROM public.documents d WHERE d.id = ANY($1) AND d.doc_tsv @@ $2'
       INTO v_matched_ids
-      USING v_servable, v_tsquery;
+      USING v_servable, v_pre_tsquery;
   ELSE
     -- Dynamic EXECUTE avoids PL/pgSQL switching to a generic seq-scan plan on query #6+.
     PERFORM set_config('enable_seqscan', 'off', true);
     PERFORM set_config('work_mem', '32MB', true);
     EXECUTE 'SELECT COALESCE(array_agg(d.id), ARRAY[]::uuid[]) FROM public.documents d WHERE d.doc_tsv @@ $1'
       INTO v_matched_ids
-      USING v_tsquery;
+      USING v_pre_tsquery;
     PERFORM set_config('enable_seqscan', 'on', true);
   END IF;
 
@@ -1028,6 +1018,260 @@ BEGIN
   END IF;
 
   IF p_sort = 'date' THEN
+    IF numnode(v_tsquery) <= 1 THEN
+      RETURN QUERY EXECUTE $query$
+      WITH matched_docs AS MATERIALIZED (
+        SELECT s.document_id, s.meeting_date, s.jurs
+          FROM unnest($2::uuid[], $5::date[], $6::text[]) s(document_id, meeting_date, jurs)
+          JOIN unnest($12::uuid[]) m(document_id) ON m.document_id = s.document_id
+      ),
+      totals AS (
+        SELECT count(*)::bigint AS matching_documents,
+               (SELECT count(DISTINCT city)::bigint
+                  FROM (SELECT DISTINCT md0.jurs FROM matched_docs md0) dj
+                  CROSS JOIN LATERAL unnest(string_to_array(dj.jurs, ',')) city) AS matching_jurisdictions
+          FROM matched_docs
+      ),
+      listed_raw AS MATERIALIZED (
+        SELECT md0.document_id, md0.meeting_date,
+               row_number() OVER (ORDER BY md0.meeting_date DESC NULLS LAST, md0.document_id) AS ordinal
+          FROM matched_docs md0
+         ORDER BY md0.meeting_date DESC NULLS LAST, md0.document_id
+         LIMIT $9
+      ),
+      home_mtgs AS MATERIALIZED (
+        SELECT hm.document_id, hm.home_meeting_id
+          FROM (
+            SELECT COALESCE(array_agg(lr.document_id), ARRAY[]::uuid[]) AS ids,
+                   COALESCE(array_agg(lr.meeting_date), ARRAY[]::date[]) AS dates
+              FROM listed_raw lr
+          ) arr
+          CROSS JOIN LATERAL public.document_home_meetings(arr.ids, arr.dates, $7, $8) hm
+      ),
+      listed AS MATERIALIZED (
+        SELECT lr.document_id, lr.meeting_date, lr.ordinal, hm.home_meeting_id
+          FROM listed_raw lr
+          LEFT JOIN home_mtgs hm ON hm.document_id = lr.document_id
+      ),
+      grouped AS MATERIALIZED (
+        SELECT l.document_id, l.meeting_date, l.ordinal, l.home_meeting_id,
+               min(l.ordinal) OVER meeting_group AS group_ordinal,
+               row_number() OVER (meeting_group ORDER BY l.ordinal) AS match_rank,
+               count(*) OVER meeting_group AS group_match_count
+          FROM listed l
+        WINDOW meeting_group AS (
+          PARTITION BY l.home_meeting_id,
+                       CASE WHEN l.home_meeting_id IS NULL THEN l.document_id END
+        )
+      ),
+      counted AS (
+        SELECT count(*)::bigint AS total_count,
+               count(DISTINCT g.group_ordinal)::bigint AS total_groups
+          FROM grouped g
+      ),
+      page_groups AS (
+        SELECT DISTINCT g.group_ordinal
+          FROM grouped g
+         ORDER BY g.group_ordinal
+        OFFSET $3 LIMIT $4
+      ),
+      shown AS MATERIALIZED (
+        SELECT g.*
+          FROM grouped g
+          JOIN page_groups pg ON pg.group_ordinal = g.group_ordinal
+         WHERE g.match_rank <= $10
+      ),
+      shown_doc_ids AS MATERIALIZED (
+        SELECT DISTINCT s.document_id FROM shown s
+      ),
+      shown_page_stats AS MATERIALIZED (
+        SELECT sd.document_id,
+               st.first_page,
+               st.matching_page_count,
+               st.matching_pages
+          FROM shown_doc_ids sd
+          CROSS JOIN LATERAL (
+            SELECT min(dp.page_number) AS first_page,
+                   count(*)::integer AS matching_page_count,
+                   (array_agg(dp.page_number ORDER BY dp.page_number))[1:$11] AS matching_pages
+              FROM public.document_pages dp
+             WHERE dp.document_id = sd.document_id
+               AND (dp.content_tsv || ''::tsvector) @@ $1
+          ) st
+      )
+      SELECT
+        d.title,
+        s.document_id,
+        COALESCE(sps.first_page, 1) AS page_number,
+        hd.snippet,
+        0.0::real AS rank,
+        counted.total_count,
+        d.category,
+        d.source,
+        CASE WHEN d.category LIKE '%.transcript'
+          THEN substring(dp.content from '\[(\d{1,2}:\d{2}(?::\d{2})?)\]') ELSE NULL END AS first_page_timestamp,
+        CASE WHEN d.category LIKE '%.transcript'
+          THEN public._compute_deep_link_seconds(dp.content, hd.snippet) ELSE NULL END AS deep_link_seconds,
+        s.meeting_date,
+        public.document_meeting_links(s.document_id, $7, $8) AS meeting_links,
+        s.home_meeting_id,
+        s.group_match_count,
+        counted.total_groups,
+        COALESCE(sps.matching_pages, ARRAY[]::integer[]) AS matching_pages,
+        COALESCE(sps.matching_page_count, 0) AS matching_page_count,
+        totals.matching_documents,
+        totals.matching_jurisdictions
+      FROM shown s
+      JOIN public.documents d ON d.id = s.document_id
+      LEFT JOIN shown_page_stats sps ON sps.document_id = s.document_id
+      LEFT JOIN public.document_pages dp
+        ON dp.document_id = s.document_id
+       AND dp.page_number = COALESCE(sps.first_page, 1)
+      CROSS JOIN counted
+      CROSS JOIN totals
+      CROSS JOIN LATERAL (
+        SELECT ts_headline('english', dp.content, $1,
+          'StartSel=<<, StopSel=>>, MaxWords=120, MinWords=80, ShortWord=3, MaxFragments=0') AS snippet
+      ) hd
+      ORDER BY s.group_ordinal, s.ordinal
+      $query$
+      USING v_tsquery, v_servable, p_offset, p_limit, v_servable_dates, v_servable_jurs,
+            v_body_labels, c_floor_date, c_listed_documents, c_group_matches, c_match_pages,
+            v_matched_ids;
+      RETURN;
+    END IF;
+
+    IF cardinality(v_matched_ids) < c_broad_threshold THEN
+      RETURN QUERY EXECUTE $query$
+      WITH matched_docs AS MATERIALIZED (
+        SELECT s.document_id, s.meeting_date, s.jurs
+          FROM unnest($2::uuid[], $5::date[], $6::text[]) s(document_id, meeting_date, jurs)
+          JOIN unnest($12::uuid[]) m(document_id) ON m.document_id = s.document_id
+      ),
+      totals AS (
+        SELECT count(*)::bigint AS matching_documents,
+               (SELECT count(DISTINCT city)::bigint
+                  FROM (SELECT DISTINCT md0.jurs FROM matched_docs md0) dj
+                  CROSS JOIN LATERAL unnest(string_to_array(dj.jurs, ',')) city) AS matching_jurisdictions
+          FROM matched_docs
+      ),
+      cand_ordered AS MATERIALIZED (
+        SELECT md0.document_id, md0.meeting_date
+          FROM matched_docs md0
+         ORDER BY md0.meeting_date DESC NULLS LAST, md0.document_id
+         LIMIT $9
+      ),
+      cand_ids AS MATERIALIZED (
+        SELECT COALESCE(array_agg(co.document_id), ARRAY[]::uuid[]) AS ids
+          FROM cand_ordered co
+      ),
+      page_hits AS MATERIALIZED (
+        SELECT dp.document_id,
+               min(dp.page_number) AS first_page,
+               count(*)::integer AS matching_page_count,
+               (array_agg(dp.page_number ORDER BY dp.page_number))[1:$11] AS matching_pages
+          FROM cand_ids ci
+          JOIN public.document_pages dp
+            ON dp.document_id = ANY(ci.ids)
+           AND dp.content_tsv @@ $1
+         GROUP BY dp.document_id
+      ),
+      listed_raw AS MATERIALIZED (
+        SELECT co.document_id, co.meeting_date,
+               ph.first_page, ph.matching_page_count, ph.matching_pages,
+               row_number() OVER (ORDER BY co.meeting_date DESC NULLS LAST, co.document_id) AS ordinal
+          FROM cand_ordered co
+          JOIN page_hits ph ON ph.document_id = co.document_id
+      ),
+      home_mtgs AS MATERIALIZED (
+        SELECT hm.document_id, hm.home_meeting_id
+          FROM (
+            SELECT COALESCE(array_agg(lr.document_id), ARRAY[]::uuid[]) AS ids,
+                   COALESCE(array_agg(lr.meeting_date), ARRAY[]::date[]) AS dates
+              FROM listed_raw lr
+          ) arr
+          CROSS JOIN LATERAL public.document_home_meetings(arr.ids, arr.dates, $7, $8) hm
+      ),
+      listed AS MATERIALIZED (
+        SELECT lr.document_id, lr.meeting_date, lr.first_page, lr.matching_page_count, lr.matching_pages,
+               lr.ordinal, hm.home_meeting_id
+          FROM listed_raw lr
+          LEFT JOIN home_mtgs hm ON hm.document_id = lr.document_id
+      ),
+      grouped AS MATERIALIZED (
+        SELECT l.document_id, l.meeting_date, l.first_page, l.matching_page_count, l.matching_pages,
+               l.ordinal, l.home_meeting_id,
+               min(l.ordinal) OVER meeting_group AS group_ordinal,
+               row_number() OVER (meeting_group ORDER BY l.ordinal) AS match_rank,
+               count(*) OVER meeting_group AS group_match_count
+          FROM listed l
+        WINDOW meeting_group AS (
+          PARTITION BY l.home_meeting_id,
+                       CASE WHEN l.home_meeting_id IS NULL THEN l.document_id END
+        )
+      ),
+      counted AS (
+        SELECT count(*)::bigint AS total_count,
+               count(DISTINCT g.group_ordinal)::bigint AS total_groups
+          FROM grouped g
+      ),
+      page_groups AS (
+        SELECT DISTINCT g.group_ordinal
+          FROM grouped g
+         ORDER BY g.group_ordinal
+        OFFSET $3 LIMIT $4
+      ),
+      shown AS MATERIALIZED (
+        SELECT g.*
+          FROM grouped g
+          JOIN page_groups pg ON pg.group_ordinal = g.group_ordinal
+         WHERE g.match_rank <= $10
+      )
+      SELECT
+        d.title,
+        s.document_id,
+        s.first_page AS page_number,
+        hd.snippet,
+        0.0::real AS rank,
+        counted.total_count,
+        d.category,
+        d.source,
+        CASE WHEN d.category LIKE '%.transcript'
+          THEN substring(dp.content from '\[(\d{1,2}:\d{2}(?::\d{2})?)\]') ELSE NULL END AS first_page_timestamp,
+        CASE WHEN d.category LIKE '%.transcript'
+          THEN public._compute_deep_link_seconds(dp.content, hd.snippet) ELSE NULL END AS deep_link_seconds,
+        s.meeting_date,
+        public.document_meeting_links(s.document_id, $7, $8) AS meeting_links,
+        s.home_meeting_id,
+        s.group_match_count,
+        counted.total_groups,
+        COALESCE(s.matching_pages, ARRAY[]::integer[]) AS matching_pages,
+        COALESCE(s.matching_page_count, 0) AS matching_page_count,
+        totals.matching_documents,
+        totals.matching_jurisdictions
+      FROM shown s
+      JOIN public.documents d ON d.id = s.document_id
+      LEFT JOIN public.document_pages dp
+        ON dp.document_id = s.document_id
+       AND dp.page_number = s.first_page
+      CROSS JOIN counted
+      CROSS JOIN totals
+      CROSS JOIN LATERAL (
+        SELECT ts_headline('english', dp.content, $1,
+          'StartSel=<<, StopSel=>>, MaxWords=120, MinWords=80, ShortWord=3, MaxFragments=0') AS snippet
+      ) hd
+      ORDER BY s.group_ordinal, s.ordinal
+      $query$
+      USING v_tsquery, v_servable, p_offset, p_limit, v_servable_dates, v_servable_jurs,
+            v_body_labels, c_floor_date, c_listed_documents, c_group_matches, c_match_pages,
+            v_matched_ids;
+      RETURN;
+    END IF;
+
+    v_candidate_limit := LEAST(
+      c_listed_documents,
+      GREATEST(60, (COALESCE(p_offset, 0) + COALESCE(p_limit, 20)) * 3)
+    );
     RETURN QUERY EXECUTE $query$
     WITH matched_docs AS MATERIALIZED (
       SELECT s.document_id, s.meeting_date, s.jurs
@@ -1041,12 +1285,29 @@ BEGIN
                 CROSS JOIN LATERAL unnest(string_to_array(dj.jurs, ',')) city) AS matching_jurisdictions
         FROM matched_docs
     ),
-    listed_raw AS MATERIALIZED (
-      SELECT md0.document_id, md0.meeting_date,
-             row_number() OVER (ORDER BY md0.meeting_date DESC NULLS LAST, md0.document_id) AS ordinal
+    cand_ordered AS MATERIALIZED (
+      SELECT md0.document_id, md0.meeting_date
         FROM matched_docs md0
        ORDER BY md0.meeting_date DESC NULLS LAST, md0.document_id
        LIMIT $9
+    ),
+    verified AS MATERIALIZED (
+      SELECT co.document_id, co.meeting_date, hit.first_page
+        FROM cand_ordered co
+        CROSS JOIN LATERAL (
+          SELECT dp.page_number AS first_page
+            FROM public.document_pages dp
+           WHERE dp.document_id = co.document_id
+             AND (dp.content_tsv || ''::tsvector) @@ $1
+           ORDER BY dp.page_number
+           LIMIT 1
+        ) hit
+       LIMIT $13
+    ),
+    listed_raw AS MATERIALIZED (
+      SELECT v.document_id, v.meeting_date, v.first_page,
+             row_number() OVER (ORDER BY v.meeting_date DESC NULLS LAST, v.document_id) AS ordinal
+        FROM verified v
     ),
     home_mtgs AS MATERIALIZED (
       SELECT hm.document_id, hm.home_meeting_id
@@ -1058,12 +1319,12 @@ BEGIN
         CROSS JOIN LATERAL public.document_home_meetings(arr.ids, arr.dates, $7, $8) hm
     ),
     listed AS MATERIALIZED (
-      SELECT lr.document_id, lr.meeting_date, lr.ordinal, hm.home_meeting_id
+      SELECT lr.document_id, lr.meeting_date, lr.first_page, lr.ordinal, hm.home_meeting_id
         FROM listed_raw lr
         LEFT JOIN home_mtgs hm ON hm.document_id = lr.document_id
     ),
     grouped AS MATERIALIZED (
-      SELECT l.document_id, l.meeting_date, l.ordinal, l.home_meeting_id,
+      SELECT l.document_id, l.meeting_date, l.first_page, l.ordinal, l.home_meeting_id,
              min(l.ordinal) OVER meeting_group AS group_ordinal,
              row_number() OVER (meeting_group ORDER BY l.ordinal) AS match_rank,
              count(*) OVER meeting_group AS group_match_count
@@ -1111,7 +1372,7 @@ BEGIN
     SELECT
       d.title,
       s.document_id,
-      COALESCE(sps.first_page, 1) AS page_number,
+      COALESCE(sps.first_page, s.first_page) AS page_number,
       hd.snippet,
       0.0::real AS rank,
       counted.total_count,
@@ -1135,7 +1396,7 @@ BEGIN
     LEFT JOIN shown_page_stats sps ON sps.document_id = s.document_id
     LEFT JOIN public.document_pages dp
       ON dp.document_id = s.document_id
-     AND dp.page_number = COALESCE(sps.first_page, 1)
+     AND dp.page_number = COALESCE(sps.first_page, s.first_page)
     CROSS JOIN counted
     CROSS JOIN totals
     CROSS JOIN LATERAL (
@@ -1146,7 +1407,7 @@ BEGIN
     $query$
     USING v_tsquery, v_servable, p_offset, p_limit, v_servable_dates, v_servable_jurs,
           v_body_labels, c_floor_date, c_listed_documents, c_group_matches, c_match_pages,
-          v_matched_ids;
+          v_matched_ids, v_candidate_limit;
     RETURN;
   END IF;
 
