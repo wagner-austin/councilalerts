@@ -1,5 +1,5 @@
 import { resolveCategoryLabels } from "./category-labels.js";
-import { MONTH_NAMES } from "./validation/dates.js";
+import { MONTH_NAMES } from "./dates.js";
 
 export const DOCUMENT_TITLE_MAX_LENGTH: number = 500;
 

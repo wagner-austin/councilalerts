@@ -4,7 +4,11 @@ import {
   it,
 } from "vitest";
 import { PUBLIC_PORTAL_CATEGORY_SLUGS } from "@councilalerts/public-portal";
-import { PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS, isRecord } from "@councilalerts/shared";
+import { PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS } from "@councilalerts/shared";
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 import {
   handlePublicSearch,
 } from "../../src/public-search.js";

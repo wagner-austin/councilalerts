@@ -1,3 +1,4 @@
+import type { LogFn, PaginatedQueryResult } from "@councilalerts/shared";
 import type {
   Document,
   DocumentCategoryLink,
@@ -6,21 +7,15 @@ import type {
   PublicPoolCatalogCounts,
   PublicPoolSearchResult,
   PublicSearchSort,
-} from "@councilalerts/db";
-import type { LogFn, PaginatedQueryResult } from "@councilalerts/shared";
-
+} from "./archive-types.js";
 import type { PublicSearchDeadline } from "./public-search/deadline.js";
 
 export interface PublicSearchReads<Pool> {
-
   readonly getPool: () => Pool;
-
-  readonly embedQuery: (text: string) => Promise<string | undefined>;
 
   readonly searchPublicPool: (
     pool: Pool,
     tsquery: string,
-    queryEmbedding: string | undefined,
     limit: number,
     offset: number,
     meetingDate: string | undefined,

@@ -1,6 +1,6 @@
 import { MeetingType } from "@councilalerts/public-portal";
 import { resolveCategoryLabels } from "@councilalerts/shared";
-import type { MeetingLink, MeetingLinkAgendaItem, MeetingSummary, PublicSearchMatch } from "@councilalerts/db";
+import type { MeetingLink, MeetingLinkAgendaItem, MeetingSummary, PublicSearchMatch } from "../archive-types.js";
 
 export const MEETING_TYPE_LABELS: Readonly<Record<MeetingType, string>> = {
   [MeetingType.Cancelled]: "Cancelled meeting",

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { DOC_TYPE_TO_PATTERN, DOC_TYPE_VOCABULARY, parseSearchQuery } from "../../src/index.js";
 import { PUBLIC_PORTAL_CATEGORY_SLUGS, isPublicPortalCategory, isServablePortalCategory } from "@councilalerts/public-portal";
-import { CategorySlug, isMember } from "@councilalerts/shared";
+import { CategorySlug } from "@councilalerts/shared";
 
 describe("public portal — search facets track the publication allowlist", () => {
   it("offers a doc-type facet only when some published category carries it", () => {
@@ -18,7 +18,8 @@ describe("public portal — search facets track the publication allowlist", () =
   it("serves only registered categories, so search and pages cannot drift apart", () => {
 
     const unregisteredButPublishedJurisdiction = "gardengrove.code.municipal";
-    expect(isMember(unregisteredButPublishedJurisdiction, CategorySlug)).toBe(false);
+    const slugs: ReadonlySet<string> = new Set(Object.values(CategorySlug));
+    expect(slugs.has(unregisteredButPublishedJurisdiction)).toBe(false);
     expect(isServablePortalCategory(unregisteredButPublishedJurisdiction)).toBe(
       false,
     );
@@ -28,7 +29,7 @@ describe("public portal — search facets track the publication allowlist", () =
     );
 
     const publishedBodyUnregisteredDocType = "irvine.council.invented-doctype";
-    expect(isMember(publishedBodyUnregisteredDocType, CategorySlug)).toBe(false);
+    expect(slugs.has(publishedBodyUnregisteredDocType)).toBe(false);
     expect(isPublicPortalCategory(publishedBodyUnregisteredDocType)).toBe(true);
     expect(isServablePortalCategory(publishedBodyUnregisteredDocType)).toBe(
       false,

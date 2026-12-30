@@ -11,7 +11,7 @@ import {
   decodePublicDocumentPagesParams,
   decodePublicSearchParams,
 } from "../../src/public-search-types.js";
-import { PublicSearchSort } from "@councilalerts/db";
+import { PublicSearchSort } from "../../src/archive-types.js";
 
 describe("decodePublicSearchParams", () => {
   it("decodes valid params with defaults", () => {

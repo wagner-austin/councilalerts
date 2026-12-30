@@ -117,7 +117,7 @@ describe("archive-web routes", () => {
     const okJson = await dispatch("GET", "/public/search?q=budget", empty);
     expect(okJson.res.status).toBe(200);
     expect(okJson.res.headers.get("cache-control")).toBe(ARCHIVE_GET_CACHE_CONTROL);
-    expect(okJson.res.headers.get("server-timing")).toMatch(/^embed;dur=\d+, sql;dur=\d+, total;dur=\d+$/);
+    expect(okJson.res.headers.get("server-timing")).toMatch(/^sql;dur=\d+, total;dur=\d+$/);
 
     const okHtml = await dispatch("GET", "/public/search.html?q=budget", empty);
     expect(okHtml.res.status).toBe(200);

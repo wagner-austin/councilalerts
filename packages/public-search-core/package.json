@@ -15,8 +15,8 @@
   },
   "dependencies": {
     "@councilalerts/shared": "*",
-    "@councilalerts/db": "*",
     "@councilalerts/public-portal": "*",
-    "@councilalerts/search-query-parser": "*"
+    "@councilalerts/search-query-parser": "*",
+    "zod": "4.6.7"
   }
 }

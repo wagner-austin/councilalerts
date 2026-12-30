@@ -18,7 +18,6 @@ import {
   handlePublicCatalog,
   handlePublicDocumentPages,
   handlePublicSearch,
-  listPageFields,
   startPublicSearchDeadline,
 } from "@councilalerts/public-search-core";
 import type { PublicSearchReads } from "@councilalerts/public-search-core";
@@ -88,11 +87,21 @@ const SEARCH_INPUT_SCHEMA = z
       .enum(["relevance", "date"])
       .describe("Result ordering: date (newest first, default) or relevance.")
       .optional(),
-    ...listPageFields({
-      defaultLimit: DEFAULT_SEARCH_LIMIT,
-      maxLimit: MAX_SEARCH_LIMIT,
-      rows: "meeting groups",
-    }),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .default(0)
+      .describe("Offset of the first of the meeting groups (0-based; default 0)."),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_SEARCH_LIMIT)
+      .default(DEFAULT_SEARCH_LIMIT)
+      .describe(
+        `Most meeting groups per page (default ${String(DEFAULT_SEARCH_LIMIT)}, at most ${String(MAX_SEARCH_LIMIT)}).`,
+      ),
   })
   .strict();
 
@@ -101,11 +110,21 @@ const READ_PAGES_INPUT_SCHEMA = z
     documentId: z
       .string()
       .describe("Document UUID returned by search_council_records."),
-    ...listPageFields({
-      defaultLimit: DEFAULT_PAGE_LIMIT,
-      maxLimit: MAX_PAGE_LIMIT,
-      rows: "pages",
-    }),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .default(0)
+      .describe("Offset of the first of the pages (0-based; default 0)."),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_PAGE_LIMIT)
+      .default(DEFAULT_PAGE_LIMIT)
+      .describe(
+        `Most pages per page (default ${String(DEFAULT_PAGE_LIMIT)}, at most ${String(MAX_PAGE_LIMIT)}).`,
+      ),
   })
   .strict();
 

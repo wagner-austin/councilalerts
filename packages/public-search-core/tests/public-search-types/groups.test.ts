@@ -1,6 +1,6 @@
 import { MeetingType } from "@councilalerts/public-portal";
-import { PublicSearchSort } from "@councilalerts/db";
-import type { MeetingLink, PublicSearchMatch } from "@councilalerts/db";
+import { PublicSearchSort } from "../../src/archive-types.js";
+import type { MeetingLink, PublicSearchMatch } from "../../src/archive-types.js";
 import { describe, expect, it } from "vitest";
 
 import {

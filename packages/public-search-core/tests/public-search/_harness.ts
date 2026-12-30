@@ -7,7 +7,7 @@ import type {
   PublicPoolSearchResult,
   PublicSearchMatch,
   PublicSearchSort,
-} from "@councilalerts/db";
+} from "../../src/archive-types.js";
 import type {
   PaginatedQueryResult,
 } from "@councilalerts/shared";
@@ -92,7 +92,6 @@ export function makeDocumentPage(overrides?: Partial<DocumentPage>): DocumentPag
 
 export interface CallRecord {
   readonly tsquery?: string;
-  readonly embedding?: string | undefined;
   readonly documentId?: string;
   readonly offset: number;
   readonly limit: number;
@@ -129,9 +128,6 @@ export function buildFakeHooks(options?: {
   readonly documentsById?: ReadonlyMap<string, Document>;
 
   readonly redirect?: DocumentRedirect;
-  readonly embeddingResult?: string | typeof NOT_SET;
-
-  readonly embedSleepMs?: number;
   readonly searchSleepMs?: number;
 
   readonly links?: readonly DocumentCategoryLink[];
@@ -151,27 +147,13 @@ export function buildFakeHooks(options?: {
 
   readonly linkCalls: (readonly string[])[];
   readonly logLines: string[];
-
-  readonly embedCalls: string[];
-
-  readonly embedsFinished: string[];
 } {
   const calls: CallRecord[] = [];
   const droppedCalls: string[] = [];
   const linkCalls: (readonly string[])[] = [];
   const logLines: string[] = [];
-  const embedCalls: string[] = [];
-  const embedsFinished: string[] = [];
   const hooks: PublicSearchReads<string> = {
     getPool: (): string => "test-pool",
-    embedQuery: async (text: string): Promise<string | undefined> => {
-      embedCalls.push(text);
-      await sleep(options?.embedSleepMs ?? 0);
-      embedsFinished.push(text);
-      if (options?.embeddingResult === NOT_SET) return undefined;
-      if (typeof options?.embeddingResult === "string") return options.embeddingResult;
-      return "[0.1,0.2,0.3]";
-    },
     catalogPublicPool: async (
       _pool: string,
       allowedCategories: readonly string[],
@@ -190,7 +172,6 @@ export function buildFakeHooks(options?: {
     searchPublicPool: async (
       _pool: string,
       tsquery: string,
-      queryEmbedding: string | undefined,
       limit: number,
       offset: number,
       meetingDate: string | undefined,
@@ -205,7 +186,6 @@ export function buildFakeHooks(options?: {
       const statementTimeoutMs = deadline.statementTimeoutMs();
       const call: CallRecord = {
         tsquery,
-        embedding: queryEmbedding,
         offset,
         limit,
         meetingDate,
@@ -287,8 +267,6 @@ export function buildFakeHooks(options?: {
     droppedCalls,
     linkCalls,
     logLines,
-    embedCalls,
-    embedsFinished,
   };
 }
 

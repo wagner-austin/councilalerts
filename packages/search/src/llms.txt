@@ -3,7 +3,7 @@
 > Public document search API over Orange County
 > city council meeting records (all 34 cities). Meeting agendas,
 > minutes, transcripts, staff reports, and attachments are indexed
-> full-text + semantic.
+> full-text.
 > Coverage runs from 2020-01-01 to 2026-12-31 for every city council: a document
 > whose meeting date is earlier, or that has no meeting date, is not
 > served.
@@ -117,7 +117,7 @@ endpoint would, and accepts the same filters.
 
 ### `GET /api/search?q=QUERY` (JSON, recommended for code)
 
-Hybrid keyword + semantic search across every indexed document.
+Full-text keyword and phrase search across every indexed document.
 
 Query parameters:
 - `q`: natural-language or keyword query. Required unless at least

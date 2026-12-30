@@ -1,4 +1,4 @@
-import { PublicSearchSort } from "@councilalerts/db";
+import { PublicSearchSort } from "./archive-types.js";
 import { PORTAL_NAME } from "@councilalerts/shared";
 
 import { SSR_STYLES, escapeHtml, renderMeetingGroup } from "./public-search-ssr.js";

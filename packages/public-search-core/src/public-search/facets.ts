@@ -3,7 +3,7 @@ import { PUBLIC_PORTAL_JURISDICTIONS, resolveCategoryLabels } from "@councilaler
 import type { ParsedSearchQuery } from "@councilalerts/search-query-parser";
 import {
   PublicSearchSort,
-} from "@councilalerts/db";
+} from "../archive-types.js";
 import type {
   PublicSearchParams,
 } from "../public-search-types.js";

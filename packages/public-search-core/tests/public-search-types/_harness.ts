@@ -1,11 +1,11 @@
 import { MeetingType } from "@councilalerts/public-portal";
-import { MeetingLinkRole } from "@councilalerts/db";
+import { MeetingLinkRole } from "../../src/archive-types.js";
 import type {
   Document,
   DocumentPage,
   MeetingLink,
   PublicSearchMatch,
-} from "@councilalerts/db";
+} from "../../src/archive-types.js";
 
 export const FULLERTON_MINUTES_LINKS: readonly [MeetingLink, MeetingLink] = [
   {

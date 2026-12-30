@@ -5,7 +5,7 @@ import {
 } from "vitest";
 import {
   PublicSearchSort,
-} from "@councilalerts/db";
+} from "../../src/archive-types.js";
 import {
   handlePublicSearch,
 } from "../../src/public-search.js";
@@ -77,14 +77,13 @@ describe("handlePublicSearch -- the order", () => {
     expect(calls[0]?.sort).toBe(PublicSearchSort.Relevance);
   });
 
-  it("lists the newest documents for a query of only 'latest', with no embedding", async () => {
+  it("lists the newest documents for a query of only 'latest'", async () => {
 
-    const { hooks, calls, embedCalls, droppedCalls } = buildFakeHooks({ searchTotal: 58007, searchJurisdictions: 10 });
+    const { hooks, calls, droppedCalls } = buildFakeHooks({ searchTotal: 58007, searchJurisdictions: 10 });
     const outcome = await handlePublicSearch(hooks, productionDeadline(), searchParams({ query: "latest" }));
     expect(calls).toHaveLength(1);
     expect(calls[0]?.tsquery).toBe("");
     expect(calls[0]?.sort).toBe(PublicSearchSort.Date);
-    expect(embedCalls).toStrictEqual([]);
     expect(droppedCalls).toStrictEqual([]);
 
     expect([outcome.response.totalGroups, outcome.response.totalMatches]).toStrictEqual([58007, 58007]);

@@ -9,7 +9,7 @@ import type {
   PublicPoolCatalogCounts,
   PublicPoolCategoryCount,
   PublicPoolDistinctCount,
-} from "@councilalerts/db";
+} from "../archive-types.js";
 import type {
   PublicSearchReads,
 } from "../reads.js";
