@@ -50,7 +50,7 @@ export function resolveFacets(params: PublicSearchParams): ResolvedFacets {
       category: docType === undefined && parsed.categoryPattern !== undefined,
       body: body === undefined && parsed.bodyPattern !== undefined,
     },
-    sort: params.sortOverride ?? (parsed.sortByDate ? PublicSearchSort.Date : PublicSearchSort.Relevance),
+    sort: params.sortOverride ?? PublicSearchSort.Date,
     sortHinted: parsed.sortByDate,
   };
 }

@@ -16,10 +16,22 @@ import {
 } from "./_harness.js";
 
 describe("handlePublicSearch -- the order", () => {
-  it("searches by relevance when nothing asks for date", async () => {
+  it("searches newest first by default when nothing asks for relevance", async () => {
     const { hooks, calls } = buildFakeHooks();
     const outcome = await handlePublicSearch(hooks, productionDeadline(), searchParams({ query: "budget" }));
+    expect(calls[0]?.sort).toBe(PublicSearchSort.Date);
+    expect(outcome.response.sort).toBe("date");
+  });
+
+  it("searches by relevance when the request says sort=relevance", async () => {
+    const { hooks, calls } = buildFakeHooks();
+    const outcome = await handlePublicSearch(
+      hooks,
+      productionDeadline(),
+      searchParams({ query: "budget", sortOverride: PublicSearchSort.Relevance }),
+    );
     expect(calls[0]?.sort).toBe(PublicSearchSort.Relevance);
+    expect(calls[0]?.tsquery).toBe("'budget'");
     expect(outcome.response.sort).toBe("relevance");
   });
 
@@ -33,6 +45,18 @@ describe("handlePublicSearch -- the order", () => {
     expect(calls[0]?.sort).toBe(PublicSearchSort.Date);
     expect(calls[0]?.tsquery).toBe("'budget'");
     expect(outcome.response.sort).toBe("date");
+  });
+
+  it("turns quoted phrases into adjacent phrase tsquery clauses while requiring all words", async () => {
+    const { hooks, calls } = buildFakeHooks();
+    await handlePublicSearch(
+      hooks,
+      productionDeadline(),
+      searchParams({ query: '"affordable housing" irvine zoning' }),
+    );
+    expect(calls[0]?.tsquery).toBe("'affordable' <-> 'housing' & 'zoning'");
+    expect(calls[0]?.jurisdictions).toStrictEqual(["irvine"]);
+    expect(calls[0]?.sort).toBe(PublicSearchSort.Date);
   });
 
   it("reads a sort-hint word as newest first and does not search for it", async () => {
@@ -83,7 +107,7 @@ describe("handlePublicSearch -- the jurisdiction count", () => {
     expect(calls).toHaveLength(0);
     expect(outcome.response.matchingJurisdictions).toBe(0);
     expect(outcome.response.wordsTooCommon).toBe(false);
-    expect(outcome.response.sort).toBe("relevance");
+    expect(outcome.response.sort).toBe("date");
   });
 });
 

@@ -10,9 +10,10 @@ import {
 
 export function tokenize(raw: string): readonly string[] {
   const out: string[] = [];
-  for (const tok of raw.split(/\s+/)) {
-    if (tok.length === 0) continue;
-    out.push(tok);
+  const pattern = /"[^"]*"|\S+/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(raw)) !== null) {
+    out.push(match[0]);
   }
   return out;
 }

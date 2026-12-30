@@ -157,7 +157,7 @@ function noResultsText(data) {
 }
 
 export function renderResults(data, elapsed) {
-    showSortOrder(data.sort === "date" ? "date" : "");
+    showSortOrder(data.sort === "relevance" ? "relevance" : "");
     if (data.totalGroups === 0) {
         resultsDiv.innerHTML = scopeSlot(data.offset) + relaxedNotice(data) +
             '<div class="results-meta"><span id="filter-chips">' + activeFilterChips() + "</span></div>" +
@@ -166,10 +166,11 @@ export function renderResults(data, elapsed) {
         return;
     }
 
+    var capped = data.matchingDocumentsCapped === true;
     var html = scopeSlot(data.offset) + relaxedNotice(data) +
         '<div class="results-meta">' +
-        "<span>" + escapeHtml(formatCount(data.matchingDocuments)) +
-        (data.matchingDocuments === 1 ? " document" : " documents") +
+        "<span>" + escapeHtml(formatCount(data.matchingDocuments) + (capped ? "+" : "")) +
+        (data.matchingDocuments === 1 && !capped ? " document" : " documents") +
         ' in <span id="matched-where">' + matchedWhere(data) + "</span>" +
         " &middot; " + elapsed + "ms" +
         '</span><span id="filter-chips">' + activeFilterChips() + "</span>" +

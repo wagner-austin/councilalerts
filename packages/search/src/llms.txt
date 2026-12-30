@@ -134,11 +134,13 @@ Query parameters:
 - `date` (optional): `YYYY-MM-DD` meeting date. Documents with no
   meeting date (ordinances, standalone fiscal documents) never match
   a date filter; the catalog reports how many there are per type.
-- `sort` (optional): `relevance` or `date`. `date` lists the newest
-  1,000 matching documents, newest meeting first, grouped by meeting.
-  Omit it for relevance, unless `q` carries `latest`, `newest`,
-  `recent` or `last`, which ask for date order and are not searched
-  for themselves; `q=latest` alone lists the newest documents.
+- `sort` (optional): `date` (default) or `relevance`. `date` lists
+  the newest matching documents, newest meeting first, grouped by
+  meeting; multi-word and quoted-phrase queries require all words to
+  appear on the same page (and adjacent in order inside quotes).
+  `relevance` ranks candidates by keyword density. Words such as
+  `latest`, `newest`, `recent` or `last` in `q` are stripped as sort
+  hints; `q=latest` alone lists the newest documents.
 - `limit` (optional, default 20, max 50): how many groups (meetings)
   a page holds.
 - `offset` (optional, default 0): the index of the page's first group.
@@ -291,7 +293,11 @@ Field notes for AI consumers:
 - `totalMatches`: the documents those groups hold. In relevance order
   they are the best-ranked candidates, and in date order the newest
   1,000, so it can be smaller than `matchingDocuments`.
-- `matchingDocuments`: every document with a page matching the query.
+- `matchingDocuments`: every document with a page matching the query
+  under the same-page/phrase rule (for broad multi-word queries with
+  5,000 or more candidate documents, counted within the newest 1,000
+  candidates; `matchingDocumentsCapped: true` is present when more
+  older candidates exist).
 - `matchingJurisdictions`: how many agencies those documents are
   filed under, counting only the filings your filters admit. A
   document first filed under another city and also filed under the

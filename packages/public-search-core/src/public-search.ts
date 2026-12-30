@@ -50,6 +50,8 @@ interface SearchAttempt {
 
   readonly matchingDocuments: number;
 
+  readonly matchingDocumentsCapped?: boolean;
+
   readonly matchingJurisdictions: number;
 
   readonly tsquery: string;
@@ -97,6 +99,7 @@ async function runSearch<Pool>(
     total: result.total,
     totalGroups: result.totalGroups,
     matchingDocuments: result.matchingDocuments,
+    ...(result.matchingDocumentsCapped === true ? { matchingDocumentsCapped: true } : {}),
     matchingJurisdictions: result.matchingJurisdictions,
     tsquery,
     embedMs,
@@ -208,6 +211,7 @@ async function searchWithinDeadline<Pool>(
         totalGroups: winner.totalGroups,
         totalMatches: winner.total,
         matchingDocuments: winner.matchingDocuments,
+        ...(winner.matchingDocumentsCapped === true ? { matchingDocumentsCapped: true } : {}),
         matchingJurisdictions: winner.matchingJurisdictions,
         sort: facets.sort,
         wordsTooCommon,

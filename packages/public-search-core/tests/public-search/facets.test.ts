@@ -75,7 +75,7 @@ describe("resolveFacets", () => {
     expect(facets.jurisdictions).toBeUndefined();
     expect(facets.bodyPattern).toBeUndefined();
     expect(facets.inferredAxes).toStrictEqual({ category: false, body: false });
-    expect(facets.sort).toBe(PublicSearchSort.Relevance);
+    expect(facets.sort).toBe(PublicSearchSort.Date);
   });
 });
 

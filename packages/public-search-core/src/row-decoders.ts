@@ -103,12 +103,14 @@ function decodeArchiveSearchMatch(row: ArchiveRawRow): PublicSearchMatch {
 export function decodeArchiveSearchResult(
   rows: readonly ArchiveRawRow[],
 ): PublicPoolSearchResult {
+  const capped = rows[0]?.["matching_documents_capped"] === true;
   return {
     rows: rows.map(decodeArchiveSearchMatch),
     total: extractTotalCount(rows),
     totalGroups: extractWindowCount(rows, "total_groups"),
     matchingDocuments: extractWindowCount(rows, "matching_documents"),
     matchingJurisdictions: extractWindowCount(rows, "matching_jurisdictions"),
+    ...(capped ? { matchingDocumentsCapped: true } : {}),
   };
 }
 

@@ -11,6 +11,20 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+        env:
+          POSTGRES_DB: archive_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: testpassword
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d archive_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,3 +33,11 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - name: Verify archive_search SQL in PostgreSQL 16
+        env:
+          PGPASSWORD: testpassword
+        run: |
+          psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -c "CREATE ROLE archive_reader LOGIN;"
+          psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/init.sql
+          psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/archive_search.sql
+          psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/tests/archive_search_paging.sql

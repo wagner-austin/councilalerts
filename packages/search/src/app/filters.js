@@ -136,7 +136,8 @@ function bodyOptionsHtml(j, selected) {
 
 export function showSortOrder(answered) {
     state.answeredSort = answered;
-    sortSelect.value = state.currentFilters.sort || answered;
+    var selected = state.currentFilters.sort === "date" ? "" : state.currentFilters.sort;
+    sortSelect.value = selected || answered;
 }
 
 export function populateFilterOptions() {
