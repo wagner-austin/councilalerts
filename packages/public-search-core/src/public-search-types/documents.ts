@@ -1,7 +1,7 @@
 import type {
   Document,
   DocumentPage,
-} from "@councilalerts/db";
+} from "../archive-types.js";
 
 export interface PublicDocumentJson {
   readonly id: string;

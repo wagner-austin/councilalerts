@@ -1,13 +1,13 @@
 import { isServablePortalCategory } from "@councilalerts/public-portal";
 import { resolveCategoryLabels, splitDocumentTitle } from "@councilalerts/shared";
-import { groupPublicSearchMatches } from "@councilalerts/db";
+import { groupPublicSearchMatches } from "../archive-types.js";
 import type {
   DocumentCategoryLink,
   MeetingLink,
   PublicSearchMatch,
   PublicSearchSort,
   SearchHit,
-} from "@councilalerts/db";
+} from "../archive-types.js";
 import { encodeHomeMeeting, encodeMatchPlacement } from "./groups.js";
 import type { PublicSearchMatchPlacementJson, PublicSearchMeetingJson } from "./groups.js";
 import { reflowSnippet } from "./snippet-reflow.js";

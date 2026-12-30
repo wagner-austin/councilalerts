@@ -1,6 +1,6 @@
 import { MeetingType } from "@councilalerts/public-portal";
-import { MeetingLinkRole, PublicSearchSort } from "@councilalerts/db";
-import type { MeetingLink } from "@councilalerts/db";
+import { MeetingLinkRole, PublicSearchSort } from "../src/archive-types.js";
+import type { MeetingLink } from "../src/archive-types.js";
 import { describe, expect, it } from "vitest";
 
 import { renderSearchResultsHtml, resultsCountLine } from "../src/public-search-ssr-page.js";

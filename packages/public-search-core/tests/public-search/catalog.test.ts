@@ -10,7 +10,7 @@ import type {
   PublicPoolCatalogCounts,
   PublicPoolCategoryCount,
   PublicPoolDistinctCount,
-} from "@councilalerts/db";
+} from "../../src/archive-types.js";
 import {
   buildPublicCatalog,
   handlePublicCatalog,

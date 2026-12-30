@@ -26,7 +26,6 @@ import {
 import {
   CategorySlug,
   PUBLIC_PORTAL_JURISDICTIONS,
-  isMember,
 } from "@councilalerts/shared";
 import {
   PUBLISHED_BODIES,
@@ -290,7 +289,8 @@ describe("public portal — publication policy is deny-by-default", () => {
     expect(civic.filter((slug) => !isPublicPortalCategory(slug))).toEqual([]);
     // ...and each is a real registered slug, so a renamed body cannot
     // leave this arm passing against categories that no longer exist.
-    expect(civic.filter((slug) => !isMember(slug, CategorySlug))).toEqual([]);
+    const allowedSlugs: ReadonlySet<string> = new Set(Object.values(CategorySlug));
+    expect(civic.filter((slug) => !allowedSlugs.has(slug))).toEqual([]);
   });
 
   it("WITHHOLDS the research corpus and the Drive-sourced memos (mig 389's class)", () => {

@@ -3,7 +3,7 @@ import {
   expect,
   it,
 } from "vitest";
-import type { PublicPoolSearchResult } from "@councilalerts/db";
+import type { PublicPoolSearchResult } from "../../src/archive-types.js";
 import type { PublicSearchReads } from "../../src/reads.js";
 import type { PublicSearchDeadline } from "../../src/public-search/deadline.js";
 import type { CallRecord } from "./_harness.js";
@@ -150,22 +150,6 @@ describe("PublicSearchDeadline.within", () => {
 });
 
 describe("handlePublicSearch within its deadline", () => {
-  it("answers the timeout when the embedder queues past the budget, and runs no statement", async () => {
-
-    const { hooks, calls, embedCalls, embedsFinished } = buildFakeHooks({ embedSleepMs: 200 });
-
-    await expect(
-      handlePublicSearch(hooks, startPublicSearchDeadline(40), searchParams({ query: "sober living" })),
-    ).rejects.toBeInstanceOf(PublicSearchTimeoutError);
-
-    expect(embedCalls).toStrictEqual(["sober living"]);
-    expect(embedsFinished).toStrictEqual([]);
-
-    await sleep(250);
-    expect(embedsFinished).toStrictEqual(["sober living"]);
-    expect(calls).toHaveLength(0);
-  });
-
   it("answers the timeout when the statement runs past the budget, and starts no retry", async () => {
     const { hooks, calls, linkCalls, deadline } = searchEndingAfterDeadline(zeroWhenFaceted);
 
@@ -188,22 +172,5 @@ describe("handlePublicSearch within its deadline", () => {
 
     expect(calls).toHaveLength(1);
     expect(linkCalls).toHaveLength(0);
-  });
-
-  it("gives the statement what the embedding left of the budget", async () => {
-    const { hooks, calls } = buildFakeHooks({ embedSleepMs: 60 });
-
-    const beforeStartMs = performance.now();
-    const deadline = startPublicSearchDeadline(20_000);
-
-    await handlePublicSearch(hooks, deadline, searchParams({ query: "sober living" }));
-
-    const afterReturnMs = performance.now();
-    const statementTimeoutMs = calls[0]?.statementTimeoutMs;
-    if (statementTimeoutMs === undefined) throw new Error("the statement recorded no timeout");
-    expect(statementTimeoutMs).toBeLessThanOrEqual(20_000 - 50);
-    expect(statementTimeoutMs).toBeGreaterThanOrEqual(
-      Math.floor(20_000 - (afterReturnMs - beforeStartMs)),
-    );
   });
 });

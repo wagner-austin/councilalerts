@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PORTAL_CANONICAL_ORIGIN, PORTAL_NAME } from "@councilalerts/shared";
-import { STATEMENT_TIMEOUT_MESSAGE } from "@councilalerts/db";
+import { STATEMENT_TIMEOUT_MESSAGE } from "../../src/archive-types.js";
 
 import {
   PUBLIC_SEARCH_TIMEOUT_CODE,

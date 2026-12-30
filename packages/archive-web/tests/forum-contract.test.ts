@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requireRecord, requireString } from "@councilalerts/shared";
+import { z } from "zod";
 import { createArchiveReads } from "../src/reads-archive.js";
 import type { ArchiveQueryClient, ArchiveQueryPool, ArchiveQueryResult } from "../src/reads-archive.js";
 import { handleArchiveRequest } from "../src/routes.js";
@@ -95,13 +95,23 @@ function requireArray(value: unknown, label: string): readonly unknown[] {
   return value;
 }
 
+const zRecord = z.record(z.string(), z.unknown());
+
+function requireRecord(value: unknown): Readonly<Record<string, unknown>> {
+  return zRecord.parse(value);
+}
+
+function requireString(value: unknown): string {
+  return z.string().parse(value);
+}
+
 function assertForumContractPayload(raw: unknown): void {
-  const payload = requireRecord(raw, "response");
+  const payload = requireRecord(raw);
   const groups = requireArray(payload["groups"], "groups");
   expect(groups).toHaveLength(2);
 
-  const boundGroup = requireRecord(groups[0], "groups[0]");
-  const meeting = requireRecord(boundGroup["meeting"], "groups[0].meeting");
+  const boundGroup = requireRecord(groups[0]);
+  const meeting = requireRecord(boundGroup["meeting"]);
   expect(meeting["date"]).toBe("2026-05-12");
   expect(meeting["meetingType"]).toBe("regular");
   expect(meeting["agendaUrl"]).toBe(
@@ -115,11 +125,11 @@ function assertForumContractPayload(raw: unknown): void {
 
   const boundMatches = requireArray(boundGroup["matches"], "groups[0].matches");
   expect(boundMatches).toHaveLength(1);
-  const hit = requireRecord(boundMatches[0], "groups[0].matches[0]");
+  const hit = requireRecord(boundMatches[0]);
   expect(hit["meetingDate"]).toBe("2026-05-12");
   expect(hit["category"]).toBe("irvine.council.staff-report");
   expect(hit["docTypeLabel"]).toBe("Staff Report");
-  expect(requireString(hit["heading"], "heading").length).toBeGreaterThan(0);
+  expect(requireString(hit["heading"]).length).toBeGreaterThan(0);
   expect(hit["title"]).toBe(
     "Irvine City Council 2026-05-12 - Item 3.1 - FY 2026-27 Budget Adoption",
   );
@@ -130,28 +140,28 @@ function assertForumContractPayload(raw: unknown): void {
     "https://irvine.granicus.com/MetaViewer.php?view_id=68&meta_id=1234",
   );
   expect(hit["documentId"]).toBe(DOC_BOUND);
-  expect(requireString(hit["snippet"], "snippet")).toContain("<<budget>>");
+  expect(requireString(hit["snippet"])).toContain("<<budget>>");
   expect(hit["agendaItem"] === null || typeof hit["agendaItem"] === "string").toBe(true);
 
   const items = requireArray(hit["items"], "items");
   expect(items).toHaveLength(1);
-  const firstItem = requireRecord(items[0], "items[0]");
+  const firstItem = requireRecord(items[0]);
   expect(firstItem["number"]).toBe("3.1");
   expect(firstItem["title"]).toBe("FY 2026-27 Budget Adoption");
 
   const meetings = requireArray(hit["meetings"], "meetings");
   expect(meetings).toHaveLength(1);
-  const firstMeeting = requireRecord(meetings[0], "meetings[0]");
+  const firstMeeting = requireRecord(meetings[0]);
   expect(firstMeeting["date"]).toBe("2026-05-12");
-  const firstMeetingItem = requireRecord(firstMeeting["agendaItem"], "meetings[0].agendaItem");
+  const firstMeetingItem = requireRecord(firstMeeting["agendaItem"]);
   expect(firstMeetingItem["number"]).toBe("3.1");
   expect(firstMeetingItem["title"]).toBe("FY 2026-27 Budget Adoption");
 
-  const unboundGroup = requireRecord(groups[1], "groups[1]");
+  const unboundGroup = requireRecord(groups[1]);
   expect(unboundGroup["meeting"]).toBeNull();
   const unboundMatches = requireArray(unboundGroup["matches"], "groups[1].matches");
   expect(unboundMatches).toHaveLength(1);
-  const unboundHit = requireRecord(unboundMatches[0], "groups[1].matches[0]");
+  const unboundHit = requireRecord(unboundMatches[0]);
   expect(unboundHit["documentId"]).toBe(DOC_UNBOUND);
   expect(unboundHit["meetingAgendaUrl"]).toBeNull();
   expect(unboundHit["items"]).toEqual([]);
@@ -190,11 +200,7 @@ describe("CivicForum search wire contract", () => {
       connect: async () => client,
       query: handler,
     };
-    const reads = createArchiveReads(
-      () => pool,
-      async () => "[0.1,0.2]",
-      () => undefined,
-    );
+    const reads = createArchiveReads(() => pool, () => undefined);
     const res = new JsonCaptureResponse();
     await handleArchiveRequest({ method: "GET", url }, res, reads, {
       siteOrigin: "https://example.com",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PublicSearchMatch } from "@councilalerts/db";
+import type { PublicSearchMatch } from "../../src/archive-types.js";
 
 import { handlePublicSearch } from "../../src/public-search.js";
 import { startPublicSearchDeadline } from "../../src/public-search/deadline.js";
@@ -32,7 +32,6 @@ describe("PublicSearchReads<string> with handlePublicSearch", () => {
     };
     const reads: PublicSearchReads<string> = {
       getPool: (): string => "fake-string-pool",
-      embedQuery: async (): Promise<string | undefined> => "[0.1,0.2,0.3]",
       searchPublicPool: async (pool: string) => {
         seenPools.push(`search:${pool}`);
         return {

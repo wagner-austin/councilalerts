@@ -1,7 +1,7 @@
 import { isServablePortalCategory, isWithinPublicPortalWindow } from "@councilalerts/public-portal";
 import type {
   Document,
-} from "@councilalerts/db";
+} from "../archive-types.js";
 import type {
   PublicSearchReads,
 } from "../reads.js";

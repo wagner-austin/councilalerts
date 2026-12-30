@@ -1,10 +1,6 @@
 const _TSQUERY_OPERATOR_PATTERN: RegExp = /[&|!():*<>'"]/g;
 const _QUERY_PART_PATTERN: RegExp = /"([^"]*)"|(\S+)/g;
 
-export function buildOrTsquery(query: string): string {
-  return _sanitizeWords(query).join(" | ");
-}
-
 export function buildAndTsquery(query: string): string {
   const clauses: string[] = [];
   for (const match of query.matchAll(_QUERY_PART_PATTERN)) {

@@ -122,7 +122,6 @@ export {
 export {
   PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS,
   formatErrorChain,
-  listPageFields,
 } from "@councilalerts/shared";
 
 export {
@@ -130,8 +129,28 @@ export {
 } from "@councilalerts/public-portal";
 
 export {
+  MeetingLinkRole,
   PublicSearchSort,
-} from "@councilalerts/db";
+  STATEMENT_TIMEOUT_MESSAGE,
+  groupPublicSearchMatches,
+  isStatementTimeoutFailure,
+} from "./archive-types.js";
+export type {
+  Document,
+  DocumentCategoryLink,
+  DocumentPage,
+  DocumentRedirect,
+  MeetingLink,
+  MeetingLinkAgendaItem,
+  MeetingSummary,
+  PublicPoolCatalogCounts,
+  PublicPoolCategoryCount,
+  PublicPoolDistinctCount,
+  PublicPoolSearchResult,
+  PublicSearchGroup,
+  PublicSearchMatch,
+  SearchHit,
+} from "./archive-types.js";
 
 export {
   decodeArchiveCatalogCounts,

@@ -99,7 +99,7 @@ async function serveSearch<Pool>(
     );
     res.setHeader(
       "Server-Timing",
-      `embed;dur=${String(outcome.embedMs)}, sql;dur=${String(outcome.sqlMs)}, total;dur=${String(outcome.latencyMs)}`,
+      `sql;dur=${String(outcome.sqlMs)}, total;dur=${String(outcome.latencyMs)}`,
     );
     if (asHtml) {
       const html = renderSearchResultsHtml(parseResult.value.query, outcome.response, siteOrigin);

@@ -1,24 +1,11 @@
-import { PUBLIC_PORTAL_CATEGORY_SLUGS } from "@councilalerts/public-portal";
-import { SCORECARD_FLOOR_DATE } from "@councilalerts/public-portal";
+import { PUBLIC_PORTAL_CATEGORY_SLUGS, SCORECARD_FLOOR_DATE } from "@councilalerts/public-portal";
 import { buildAndTsquery } from "@councilalerts/shared";
-import type {
-  PublicSearchMatch,
-} from "@councilalerts/db";
-import type {
-  PublicSearchReads,
-} from "./reads.js";
-import type {
-  PublicSearchParams,
-} from "./public-search-types.js";
-import type {
-  PublicSearchResponseJson,
-} from "./public-search-types/hits.js";
-import {
-  encodePublicSearchResponse,
-} from "./public-search-types/hits.js";
-import type {
-  ResolvedFacets,
-} from "./public-search/facets.js";
+import type { PublicSearchMatch } from "./archive-types.js";
+import type { PublicSearchReads } from "./reads.js";
+import type { PublicSearchParams } from "./public-search-types.js";
+import type { PublicSearchResponseJson } from "./public-search-types/hits.js";
+import { encodePublicSearchResponse } from "./public-search-types/hits.js";
+import type { ResolvedFacets } from "./public-search/facets.js";
 import {
   canRelax,
   hasAnyFacet,
@@ -26,38 +13,24 @@ import {
   relaxFacets,
   resolveFacets,
 } from "./public-search/facets.js";
-import {
-  _emitSearchLatencyLog,
-} from "./public-search/latency.js";
-import type {
-  PublicSearchDeadline,
-} from "./public-search/deadline.js";
+import { _emitSearchLatencyLog } from "./public-search/latency.js";
+import type { PublicSearchDeadline } from "./public-search/deadline.js";
 
 export interface PublicSearchOutcome {
   readonly response: PublicSearchResponseJson;
   readonly latencyMs: number;
-  readonly embedMs: number;
   readonly sqlMs: number;
 }
 
 interface SearchAttempt {
-
   readonly rows: readonly PublicSearchMatch[];
-
   readonly total: number;
-
   readonly totalGroups: number;
-
   readonly matchingDocuments: number;
-
   readonly matchingDocumentsCapped?: boolean;
-
   readonly matchingJurisdictions: number;
-
   readonly tsquery: string;
-  readonly embedMs: number;
   readonly sqlMs: number;
-  readonly embeddingUsed: boolean;
 }
 
 async function runSearch<Pool>(
@@ -70,26 +43,17 @@ async function runSearch<Pool>(
   const tsquery = buildAndTsquery(facets.textForFts);
 
   deadline.remainingMs();
-  const embedStartMs = performance.now();
-  const embedding =
-    tsquery.length > 0 ? await hooks.embedQuery(facets.textForFts) : undefined;
-  const embedMs = Math.round(performance.now() - embedStartMs);
-
-  deadline.remainingMs();
   const sqlStartMs = performance.now();
   const result = await hooks.searchPublicPool(
     pool,
     tsquery,
-    embedding,
     params.limit,
     params.offset,
     facets.meetingDate,
     facets.categoryPattern,
     facets.jurisdictions,
     facets.bodyPattern,
-
     PUBLIC_PORTAL_CATEGORY_SLUGS,
-
     SCORECARD_FLOOR_DATE,
     facets.sort,
     deadline,
@@ -102,9 +66,7 @@ async function runSearch<Pool>(
     ...(result.matchingDocumentsCapped === true ? { matchingDocumentsCapped: true } : {}),
     matchingJurisdictions: result.matchingJurisdictions,
     tsquery,
-    embedMs,
     sqlMs: Math.round(performance.now() - sqlStartMs),
-    embeddingUsed: embedding !== undefined,
   };
 }
 
@@ -126,14 +88,11 @@ async function searchWithinDeadline<Pool>(
   const coverageNotice = jurisdictionCoverageNotice(facets);
   const tsquery = buildAndTsquery(facets.textForFts);
   if (tsquery.length === 0 && !hasAnyFacet(facets) && !facets.sortHinted) {
-
     const latencyMs = Math.round(performance.now() - startMs);
     _emitSearchLatencyLog(hooks, {
       latencyMs,
-      embedMs: 0,
       sqlMs: 0,
       query: params.query,
-      embeddingUsed: false,
       resultCount: 0,
       returned: 0,
       relaxedFacets: [],
@@ -156,7 +115,6 @@ async function searchWithinDeadline<Pool>(
         [],
       ),
       latencyMs,
-      embedMs: 0,
       sqlMs: 0,
     };
   }
@@ -189,18 +147,14 @@ async function searchWithinDeadline<Pool>(
       : false;
   const droppedMs = Math.round(performance.now() - droppedStartMs);
 
-  const embedMs = narrow.embedMs + (widened?.embedMs ?? 0);
   const sqlMs = narrow.sqlMs + (widened?.sqlMs ?? 0) + linksMs + droppedMs;
   const latencyMs = Math.round(performance.now() - startMs);
   _emitSearchLatencyLog(hooks, {
     latencyMs,
-    embedMs,
     sqlMs,
     query: params.query,
-    embeddingUsed: winner.embeddingUsed,
     resultCount: winner.total,
     returned: winner.rows.length,
-
     relaxedFacets: relaxed ? facets.facetedTokens : [],
   });
 
@@ -223,7 +177,6 @@ async function searchWithinDeadline<Pool>(
       links,
     ),
     latencyMs,
-    embedMs,
     sqlMs,
   };
 }

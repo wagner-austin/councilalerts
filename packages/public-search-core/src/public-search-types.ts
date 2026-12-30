@@ -1,35 +1,28 @@
+import { z } from "zod";
 import { parseSearchQuery } from "@councilalerts/search-query-parser";
-import {
-  isMember,
-  requireNullableCalendarDate,
-  requireUuid,
-  trySync,
-} from "@councilalerts/shared";
+import { requireNullableCalendarDate } from "@councilalerts/shared";
 import type { DecodeErr, DecodeOk } from "@councilalerts/shared";
-import { PublicSearchSort } from "@councilalerts/db";
+import { PublicSearchSort } from "./archive-types.js";
+
+const zSort = z.enum(PublicSearchSort);
+const zUuid = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
 export interface PublicSearchParams {
   readonly query: string;
   readonly offset: number;
   readonly limit: number;
-
   readonly meetingDateOverride: string | undefined;
-
   readonly docTypeOverride: string | undefined;
-
   readonly jurisdictionsOverride: readonly string[] | undefined;
-
   readonly bodyOverride: string | undefined;
-
   readonly sortOverride: PublicSearchSort | undefined;
 }
 
 export const MAX_SEARCH_LIMIT = 50;
-
 export const DEFAULT_SEARCH_LIMIT = 20;
-
 export const MAX_PAGE_LIMIT = 20;
-
 export const DEFAULT_PAGE_LIMIT = 10;
 
 export function decodePublicSearchParams(
@@ -56,18 +49,26 @@ export function decodePublicSearchParams(
     };
   }
   const effectiveDate = meetingDateOverride ?? parseSearchQuery(query).meetingDate;
-  const date = trySync(() =>
-    requireNullableCalendarDate(effectiveDate ?? null, "search date"));
-  if (!date.ok) return date;
-  if (date.value?.startsWith("0000-")) {
+  let validatedDate: string | null;
+  try {
+    validatedDate = requireNullableCalendarDate(effectiveDate ?? null, "search date");
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+  if (validatedDate?.startsWith("0000-")) {
     return { ok: false, error: "search date must have a year from 0001 to 9999" };
   }
   const pagination = decodePublicPagination(params, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT);
   if (!pagination.ok) return pagination;
   const { limit, offset } = pagination.value;
   const rawSort = nonBlank(params.get("sort"));
-  if (rawSort !== undefined && !isMember(rawSort, PublicSearchSort)) {
-    return { ok: false, error: "query parameter 'sort' must be 'relevance' or 'date'" };
+  let sortOverride: PublicSearchSort | undefined;
+  if (rawSort !== undefined) {
+    const parsedSort = zSort.safeParse(rawSort);
+    if (!parsedSort.success) {
+      return { ok: false, error: "query parameter 'sort' must be 'relevance' or 'date'" };
+    }
+    sortOverride = parsedSort.data;
   }
   return {
     ok: true,
@@ -79,7 +80,7 @@ export function decodePublicSearchParams(
       docTypeOverride,
       jurisdictionsOverride,
       bodyOverride,
-      sortOverride: rawSort,
+      sortOverride,
     },
   };
 }
@@ -110,15 +111,17 @@ export function decodePublicDocumentPagesParams(
   documentId: string,
   params: URLSearchParams,
 ): DecodeOk<PublicDocumentPagesParams> | DecodeErr {
-  if (documentId.trim().length === 0) {
+  const trimmed = documentId.trim();
+  if (trimmed.length === 0) {
     return { ok: false, error: "document id is required" };
   }
-  const id = trySync(() => requireUuid(documentId.trim(), "document id"));
-  if (!id.ok) return id;
+  if (!zUuid.safeParse(trimmed).success) {
+    return { ok: false, error: `document id must be a UUID, got "${trimmed}"` };
+  }
   const pagination = decodePublicPagination(params, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT);
   if (!pagination.ok) return pagination;
   const { limit, offset } = pagination.value;
-  return { ok: true, value: { documentId: id.value, offset, limit } };
+  return { ok: true, value: { documentId: trimmed, offset, limit } };
 }
 
 interface PublicPagination {

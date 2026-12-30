@@ -1,18 +1,13 @@
-import type {
-  PublicSearchReads,
-} from "../reads.js";
+import type { PublicSearchReads } from "../reads.js";
 
 const _SLOW_SEARCH_MS: number = 500;
 
 interface _SearchLatencyFields {
   readonly latencyMs: number;
-  readonly embedMs: number;
   readonly sqlMs: number;
   readonly query: string;
-  readonly embeddingUsed: boolean;
   readonly resultCount: number;
   readonly returned: number;
-
   readonly relaxedFacets: readonly string[];
 }
 
@@ -24,10 +19,8 @@ export function _emitSearchLatencyLog<Pool>(
     JSON.stringify({
       event: "public_search",
       latency_ms: fields.latencyMs,
-      embed_ms: fields.embedMs,
       sql_ms: fields.sqlMs,
       query: fields.query,
-      embedding_used: fields.embeddingUsed,
       result_count: fields.resultCount,
       returned: fields.returned,
       relaxed_facets: fields.relaxedFacets,

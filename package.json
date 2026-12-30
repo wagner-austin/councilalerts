@@ -7,14 +7,13 @@
   "workspaces": [
     "packages/shared",
     "packages/public-portal",
-    "packages/db",
     "packages/search-query-parser",
     "packages/public-search-core",
     "packages/archive-web",
     "packages/search"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@councilalerts/shared && npm run build --workspace=@councilalerts/public-portal && npm run build --workspace=@councilalerts/db && npm run build --workspace=@councilalerts/search-query-parser && npm run build --workspace=@councilalerts/public-search-core && npm run build --workspace=@councilalerts/archive-web",
+    "build": "npm run build --workspace=@councilalerts/shared && npm run build --workspace=@councilalerts/public-portal && npm run build --workspace=@councilalerts/search-query-parser && npm run build --workspace=@councilalerts/public-search-core && npm run build --workspace=@councilalerts/archive-web",
     "test": "vitest run",
     "typecheck": "npm run build",
     "check": "npm run build && npm test"

@@ -25,8 +25,8 @@ import type {
 import {
   MeetingLinkRole,
   PublicSearchSort,
-} from "@councilalerts/db";
-import type { MeetingLink } from "@councilalerts/db";
+} from "../../src/archive-types.js";
+import type { MeetingLink } from "../../src/archive-types.js";
 import {
   FULLERTON_MINUTES_LINKS,
   makeDocument,

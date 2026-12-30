@@ -44,21 +44,15 @@ function isPgCanceledError(err: unknown): boolean {
   return code === PG_QUERY_CANCELED_CODE;
 }
 
-async function noQueryEmbedding(): Promise<undefined> {
-  return undefined;
-}
-
 export function createArchiveReads<TPool extends ArchiveQueryPool = Pool>(
   getPool: () => TPool,
   log: (...args: readonly unknown[]) => void,
 ): PublicSearchReads<TPool> {
   return {
     getPool,
-    embedQuery: noQueryEmbedding,
     searchPublicPool: async (
       pool,
       tsquery,
-      _queryEmbedding,
       limit,
       offset,
       meetingDate,

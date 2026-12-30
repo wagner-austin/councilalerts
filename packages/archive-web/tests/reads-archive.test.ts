@@ -113,7 +113,6 @@ describe("createArchiveReads", () => {
     const result = await reads.searchPublicPool(
       reads.getPool(),
       "budget",
-      undefined,
       10,
       0,
       "2026-05-12",
@@ -167,7 +166,6 @@ describe("createArchiveReads", () => {
       reads.searchPublicPool(
         pool,
         "",
-        undefined,
         10,
         0,
         undefined,
@@ -208,7 +206,6 @@ describe("createArchiveReads", () => {
       readsA.searchPublicPool(
         beginFailPool,
         "q",
-        undefined,
         10,
         0,
         undefined,
@@ -239,7 +236,6 @@ describe("createArchiveReads", () => {
       readsB.searchPublicPool(
         rollbackFailPool,
         "q",
-        undefined,
         10,
         0,
         undefined,
@@ -266,7 +262,6 @@ describe("createArchiveReads", () => {
       readsC.searchPublicPool(
         plainErrPool,
         "q",
-        undefined,
         10,
         0,
         undefined,

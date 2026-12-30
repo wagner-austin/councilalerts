@@ -4,7 +4,6 @@ import {
   it,
 } from "vitest";
 import { PUBLIC_PORTAL_CATEGORY_SLUGS } from "@councilalerts/public-portal";
-import { isRecord } from "@councilalerts/shared";
 import {
   handlePublicSearch,
 } from "../../src/public-search.js";
@@ -12,7 +11,6 @@ import type {
   PublicSearchParams,
 } from "../../src/public-search-types.js";
 import {
-  NOT_SET,
   buildFakeHooks,
   makeSearchHit,
   productionDeadline,
@@ -21,9 +19,13 @@ import {
   zeroWhenFaceted,
 } from "./_harness.js";
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 describe("handlePublicSearch", () => {
 
-  it("searches with semantic embedding against california tenant", async () => {
+  it("searches full-text against the public portal", async () => {
     const { hooks, calls } = buildFakeHooks();
     const params: PublicSearchParams = {
       query: "budget",
@@ -46,15 +48,14 @@ describe("handlePublicSearch", () => {
     expect(outcome.response.limit).toBe(20);
 
     expect(Object.keys(outcome).sort()).toEqual(
-      ["embedMs", "latencyMs", "response", "sqlMs"],
+      ["latencyMs", "response", "sqlMs"],
     );
     if (typeof outcome.latencyMs !== "number") throw new Error("latencyMs not number");
-    if (typeof outcome.embedMs !== "number") throw new Error("embedMs not number");
     if (typeof outcome.sqlMs !== "number") throw new Error("sqlMs not number");
-    expect(outcome.embedMs + outcome.sqlMs).toBeLessThanOrEqual(outcome.latencyMs + 2);
+    expect(outcome.sqlMs).toBeLessThanOrEqual(outcome.latencyMs + 2);
 
     const searchCall = calls.find((c) => c.tsquery !== undefined);
-    expect(searchCall?.embedding).toBe("[0.1,0.2,0.3]");
+    expect(searchCall?.tsquery).toBe("'budget'");
   });
 
   it("ships the publication allowlist on every search", async () => {
@@ -126,25 +127,6 @@ describe("handlePublicSearch", () => {
     ).toEqual([]);
   });
 
-  it("falls back to keyword-only when embedding returns undefined", async () => {
-    const { hooks, calls } = buildFakeHooks({ embeddingResult: NOT_SET });
-    const params: PublicSearchParams = {
-      query: "test",
-      offset: 0,
-      limit: 20,
-      meetingDateOverride: undefined,
-      docTypeOverride: undefined,
-      jurisdictionsOverride: undefined,
-      bodyOverride: undefined,
-      sortOverride: undefined,
-    };
-
-    await handlePublicSearch(hooks, productionDeadline(), params);
-
-    const searchCall = calls.find((c) => c.tsquery !== undefined);
-    expect(searchCall?.embedding).toBeUndefined();
-  });
-
   it("returns empty results when no matches", async () => {
     const { hooks } = buildFakeHooks({ searchResults: [], searchTotal: 0 });
     const params: PublicSearchParams = {
@@ -201,7 +183,6 @@ describe("handlePublicSearch", () => {
 
     expect(outcome.response.groups).toStrictEqual([]);
     expect([outcome.response.totalGroups, outcome.response.totalMatches]).toStrictEqual([0, 0]);
-    expect(outcome.embedMs).toBe(0);
     expect(outcome.sqlMs).toBe(0);
 
     expect(logLines).toHaveLength(1);
@@ -210,7 +191,6 @@ describe("handlePublicSearch", () => {
     if (!isRecord(parsed)) throw new Error("expected object");
     expect(parsed["event"]).toBe("public_search");
     expect(parsed["result_count"]).toBe(0);
-    expect(parsed["embed_ms"]).toBe(0);
     expect(parsed["sql_ms"]).toBe(0);
   });
 
@@ -244,7 +224,7 @@ describe("handlePublicSearch", () => {
     expect(events.sort()).toEqual(["public_search", "slow_public_search"]);
   });
 
-  it("emits embed_ms + sql_ms on the structured log line for the real-query happy path", async () => {
+  it("emits sql_ms on the structured log line for the real-query happy path", async () => {
     const { hooks, logLines } = buildFakeHooks();
     const params: PublicSearchParams = {
       query: "budget",
@@ -264,9 +244,6 @@ describe("handlePublicSearch", () => {
     if (!isRecord(parsed)) throw new Error("expected object");
     expect(parsed["event"]).toBe("public_search");
 
-    if (typeof parsed["embed_ms"] !== "number") {
-      throw new Error("embed_ms missing or non-numeric");
-    }
     if (typeof parsed["sql_ms"] !== "number") {
       throw new Error("sql_ms missing or non-numeric");
     }
@@ -381,12 +358,11 @@ describe("handlePublicSearch", () => {
 
     const outcome = await handlePublicSearch(hooks, productionDeadline(), params);
 
-    expect(outcome.embedMs).toBe(0);
     const searchCall = calls.find((c) => c.tsquery !== undefined);
     if (searchCall === undefined) throw new Error("expected a search call");
     expect(searchCall.tsquery).toBe("");
     expect(searchCall.meetingDate).toBe("2026-06-23");
-    expect(searchCall.embedding).toBeUndefined();
+    expect(outcome.sqlMs).toBeGreaterThanOrEqual(0);
   });
 
   it("empty FTS text + no facets short-circuits without calling the hook", async () => {
@@ -406,7 +382,6 @@ describe("handlePublicSearch", () => {
 
     expect(outcome.response.groups).toHaveLength(0);
     expect([outcome.response.totalGroups, outcome.response.totalMatches]).toStrictEqual([0, 0]);
-    expect(outcome.embedMs).toBe(0);
     expect(outcome.sqlMs).toBe(0);
     expect(calls.filter((c) => c.tsquery !== undefined)).toHaveLength(0);
   });

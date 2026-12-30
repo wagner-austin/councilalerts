@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PublicSearchSort } from "@councilalerts/db";
+import { PublicSearchSort } from "../../src/archive-types.js";
 import {
   canRelax,
   hasAnyFacet,

@@ -1,4 +1,4 @@
-import { isStatementTimeoutFailure } from "@councilalerts/db";
+import { isStatementTimeoutFailure } from "../archive-types.js";
 
 import { escapeHtml } from "../public-search-ssr.js";
 import { renderPageShell } from "../public-search-ssr-page.js";
