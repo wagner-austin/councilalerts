@@ -1,0 +1,5 @@
+- What problem does this solve, and what changes for users or maintainers?
+- Proof (command and result):
+- What trade-off should reviewers know about? Omit if none.
+- Open a revert PR. List any extra recovery steps.
+- Closes #… (only for an issue your readers can open).
