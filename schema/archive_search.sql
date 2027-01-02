@@ -619,8 +619,6 @@ $function$;
 REVOKE ALL ON FUNCTION public.document_home_meetings(uuid[], date[], text[], date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.document_home_meetings(uuid[], date[], text[], date) TO archive_reader;
 
-DROP FUNCTION IF EXISTS public.public_search_select_doc_pages(tsquery, uuid[], integer[], integer[], integer[]);
-
 CREATE OR REPLACE FUNCTION public.public_search_page_groups(
   p_tsquery tsquery,
   p_documents uuid[],
@@ -1264,6 +1262,8 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.archive_search(text, integer, integer, date, text, text[], text, text[], text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.archive_search(text, integer, integer, date, text, text[], text, text[], text) TO archive_reader;
+
+DROP FUNCTION IF EXISTS public.public_search_select_doc_pages(tsquery, uuid[], integer[], integer[], integer[]);
 
 COMMIT;
 
