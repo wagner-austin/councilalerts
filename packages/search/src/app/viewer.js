@@ -59,6 +59,10 @@ export function openDocument(docId, matchedPage, resultEl) {
                 html += '<div class="status">This document was merged with a ' +
                     'duplicate. Showing the current copy.</div>';
             }
+            if (data.document && typeof data.document.transcriptNotice === "string" &&
+                data.document.transcriptNotice.length > 0) {
+                html += '<p class="transcript-notice">' + escapeHtml(data.document.transcriptNotice) + "</p>";
+            }
             var videoUrl = data.document && isHttpUrl(data.document.source) ? data.document.source : "";
             for (var i = 0; i < data.pages.length; i++) {
                 var p = data.pages[i];

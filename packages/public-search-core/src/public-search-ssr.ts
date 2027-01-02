@@ -7,6 +7,7 @@ import type {
 import type {
   PublicSearchMeetingJson,
 } from "./public-search-types/groups.js";
+import { transcriptNoticeForCategory } from "./transcript-notice.js";
 
 export function escapeHtml(text: string): string {
   return String(html`${text}`);
@@ -139,6 +140,7 @@ function renderResultArticle(hit: PublicSearchHitJson, meeting: PublicSearchMeet
   const heading = meeting === null
     ? html`  <h2 class="result-title" title="${hit.title}">${hit.heading}</h2>`
     : html`  <h3 class="result-title" title="${hit.title}">${hit.heading}</h3>`;
+  const transcriptNotice = transcriptNoticeForCategory(hit.category);
 
   return [
     '<article class="result">',
@@ -155,6 +157,9 @@ function renderResultArticle(hit: PublicSearchHitJson, meeting: PublicSearchMeet
     renderPlacement(hit),
     renderOtherMeetings(hit, meeting),
     renderAlsoFiledUnder(hit.alsoFiledUnder),
+    ...(transcriptNotice === null
+      ? []
+      : [String(html`  <p class="transcript-notice">${transcriptNotice}</p>`)]),
     String(html`  <p class="result-snippet">${raw(renderSnippet(hit.snippet))}</p>`),
     "</article>",
   ].join("\n");
@@ -234,6 +239,11 @@ export const SSR_STYLES: string = [
   ".result-source { color: var(--accent); text-decoration: none; }",
   ".result-source:hover { text-decoration: underline; }",
   ".result-filed-under { color: var(--fg-muted); font-size: 0.85rem; margin-bottom: 0.85rem; }",
+  ".transcript-notice {",
+  "  border-left: 3px solid var(--accent); background: var(--bg);",
+  "  padding: 0.6rem 0.85rem; margin: 0 0 0.85rem; border-radius: 0 6px 6px 0;",
+  "  color: var(--fg-muted); font-size: 0.9rem; line-height: 1.5;",
+  "}",
   ".result-snippet { color: var(--fg); line-height: 1.6; white-space: pre-wrap; }",
   ".result-snippet mark {",
   "  background: var(--highlight); color: var(--fg);",

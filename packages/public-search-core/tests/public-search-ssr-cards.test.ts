@@ -4,6 +4,7 @@ import type { MeetingLink } from "../src/archive-types.js";
 import { describe, expect, it } from "vitest";
 
 import { renderSearchResultsHtml, resultsCountLine } from "../src/public-search-ssr-page.js";
+import { TRANSCRIPT_NOTICE } from "../src/transcript-notice.js";
 import type {
   PublicSearchGroupJson,
   PublicSearchHitJson,
@@ -191,6 +192,20 @@ describe("renderSearchResultsHtml meeting cards", () => {
     const html = renderSearchResultsHtml("housing", page([{ meeting: null, matchCount: 1, moreMatches: 0, matches: [loose] }], PublicSearchSort.Relevance));
     expect(card(html, 0)).not.toContain("meeting-title");
     expect(card(html, 0)).toContain('<h2 class="result-title"');
+  });
+
+  it("places the automatic-transcript notice above the snippet only for .transcript categories", () => {
+    const transcript = hit({ category: "oakridge.council.transcript", docTypeLabel: "Transcript" });
+    const minutes = hit({ category: "oakridge.council.minutes", docTypeLabel: "Minutes" });
+    const html = renderSearchResultsHtml("housing", page([
+      { meeting: JAN7, matchCount: 2, moreMatches: 0, matches: [transcript, minutes] },
+    ], PublicSearchSort.Relevance));
+    const articles = html.match(/<article class="result">[\s\S]*?<\/article>/g) ?? [];
+    expect(articles).toHaveLength(2);
+    const noticeMarkup = `<p class="transcript-notice">${TRANSCRIPT_NOTICE.replace("'", "&#39;")}</p>`;
+    expect(articles[0]).toContain(noticeMarkup);
+    expect(articles[0]!.indexOf(noticeMarkup)).toBeLessThan(articles[0]!.indexOf('<p class="result-snippet">'));
+    expect(articles[1]).not.toContain("transcript-notice");
   });
 });
 

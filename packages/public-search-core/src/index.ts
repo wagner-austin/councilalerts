@@ -25,6 +25,11 @@ export type {
 } from "./public-search-types/catalog.js";
 
 export {
+  TRANSCRIPT_NOTICE,
+  transcriptNoticeForCategory,
+} from "./transcript-notice.js";
+
+export {
   encodePublicDocument,
   encodePublicDocumentPage,
   encodePublicDocumentPagesResponse,

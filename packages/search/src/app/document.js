@@ -90,11 +90,15 @@ export function loadWholeDocument(documentId, matchedPage) {
         if (typeof data.redirectedFrom === "string") {
             html += '<div class="status">This document was merged with a duplicate. Showing the current copy.</div>';
         }
+        var transcriptNotice = typeof doc.transcriptNotice === "string" && doc.transcriptNotice.length > 0
+            ? '<p class="transcript-notice">' + escapeHtml(doc.transcriptNotice) + "</p>"
+            : "";
         html += '<div class="doc-title">' + escapeHtml(doc.title) + "</div>" +
             documentMetaHtml(doc) +
             '<div class="doc-actions">' +
             sourceButton(doc.source, null) +
             "</div>" +
+            transcriptNotice +
             '<div class="doc-progress" id="doc-progress"></div>' +
             '<button type="button" class="doc-more" id="doc-earlier" hidden>Show earlier pages</button>' +
             '<div id="doc-pages"></div>' +
