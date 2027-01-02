@@ -9,6 +9,26 @@
 > served.
 > Canonical host: __SITE_ORIGIN__
 
+## MCP connector (POST /mcp)
+
+Read-only Streamable HTTP MCP server at `__SITE_ORIGIN__/mcp` (JSON
+responses, no auth; `GET /mcp` returns `405`).
+
+Tools:
+- `list_council_catalog`: cities, bodies, document types, counts, date ranges.
+- `search_council_records`: `q`, `jurisdiction`, `body`, `type`, `date`,
+  `sort`, `offset`, `limit` (default 10, max 50).
+- `read_document_pages`: `documentId` UUID, `offset`, `limit` (default 10, max 20).
+
+Transcripts are automatic, don't cover every meeting, and can contain
+mistakes, especially in names; check the recording before quoting.
+
+Troubleshooting: over 120,000 bytes → narrow `q` or lower `limit`; `429` →
+wait and retry.
+Support: https://github.com/wagner-austin/councilalerts/issues
+Security: https://github.com/wagner-austin/councilalerts/security/advisories/new
+Privacy: __SITE_ORIGIN__/privacy
+
 ## AI agents: use the /ai URL
 
 The recommended entry point for AI agents (Claude, ChatGPT, any tool

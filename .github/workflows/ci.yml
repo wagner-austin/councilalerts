@@ -58,6 +58,11 @@ jobs:
           curl -fsSI http://127.0.0.1:18080/ | grep -iq '^last-modified:'
           curl -fsS http://127.0.0.1:18080/api/docs | grep -Fq 'https://archive.example.com'
           if curl -fsS http://127.0.0.1:18080/api/docs | grep -Fq '__SITE_ORIGIN__'; then exit 1; fi
+      - name: Verify search nginx privacy, icon, and guards
+        run: |
+          curl -fsS http://127.0.0.1:18080/privacy | grep -Fq 'https://archive.example.com'
+          if curl -fsS http://127.0.0.1:18080/privacy | grep -Fq '__SITE_ORIGIN__'; then exit 1; fi
+          curl -fsSI http://127.0.0.1:18080/icon.png | grep -iq '^content-type: image/png'
           curl -fsS http://127.0.0.1:18080/llms.txt | grep -Fq 'https://archive.example.com'
           if curl -fsS http://127.0.0.1:18080/llms.txt | grep -Fq '__SITE_ORIGIN__'; then exit 1; fi
           test "$(curl -s -o /dev/null -w '%{http_code}:%{redirect_url}' -H 'Host: old.example.com' 'http://127.0.0.1:18080/doc?q=1')" = "301:https://archive.example.com/doc?q=1"

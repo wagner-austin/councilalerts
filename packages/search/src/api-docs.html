@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>API Docs — Council Alerts</title>
     <link rel="canonical" href="__SITE_ORIGIN__/api/docs">
+    <link rel="icon" type="image/png" href="/icon.png">
     <style>
         :root {
             --bg: #fafafa;
@@ -112,8 +113,39 @@
     <p>
         This page is the human-readable companion to
         <a href="/llms.txt"><code>/llms.txt</code></a> (machine-readable,
-        the same content in markdown).
+        the same content in markdown). See also the
+        <a href="/privacy">Privacy Policy</a>.
     </p>
+
+    <h2 id="mcp">MCP connector (<code>POST /mcp</code>)</h2>
+    <p>
+        Read-only Streamable HTTP MCP server at <code>__SITE_ORIGIN__/mcp</code>
+        (JSON responses, no authentication). In Claude, add this URL as a custom
+        connector with authentication set to <em>None</em>.
+    </p>
+
+    <h3>Tools (read-only)</h3>
+    <ul>
+        <li><code>list_council_catalog</code> &mdash; cities, bodies, document types, counts, and date ranges.</li>
+        <li><code>search_council_records</code> &mdash; search by <code>q</code>, <code>jurisdiction</code>, <code>body</code>, <code>type</code> (<code>agenda</code>, <code>minutes</code>, <code>staff-report</code>, <code>transcript</code>, <code>attachment</code>), <code>date</code> (<code>YYYY-MM-DD</code>), <code>sort</code>, <code>offset</code>, and <code>limit</code> (default 10, max 50).</li>
+        <li><code>read_document_pages</code> &mdash; read plain-text pages by <code>documentId</code> UUID (<code>offset</code>, <code>limit</code> default 10, max 20).</li>
+    </ul>
+    <p>
+        Transcripts are automatic, don't cover every meeting, and can contain
+        mistakes, especially in names; check the recording before quoting.
+    </p>
+
+    <h3>Verify</h3>
+<pre><code>npx @modelcontextprotocol/inspector --cli __SITE_ORIGIN__/mcp --transport http --method tools/list</code></pre>
+
+    <h3>Troubleshooting</h3>
+    <ul>
+        <li><strong><code>405</code> on <code>GET /mcp</code>:</strong> expected; the endpoint accepts <code>POST</code> and <code>OPTIONS</code> only.</li>
+        <li><strong>Response over 120,000 bytes:</strong> narrow the query or lower <code>limit</code>.</li>
+        <li><strong><code>429</code>:</strong> rate limit hit; wait a few seconds and retry.</li>
+        <li><strong>Validation error:</strong> <code>documentId</code> must be a UUID and <code>date</code> must be <code>YYYY-MM-DD</code>.</li>
+        <li><strong>Support &amp; security:</strong> <a href="https://github.com/wagner-austin/councilalerts/issues">GitHub Issues</a>, <a href="https://github.com/wagner-austin/councilalerts/security/advisories/new">Private Vulnerability Reporting</a>, and <a href="/privacy">Privacy Policy</a>.</li>
+    </ul>
 
     <h2>AI agents: start here</h2>
     <p>

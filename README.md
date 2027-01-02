@@ -4,7 +4,7 @@ Public full-text search portal for Orange County city council agendas, minutes, 
 
 ## Choose
 
-Start with the supplied task. Issues are disabled. Pick the package responsible for the behaviour and describe the expected result before editing.
+Start with the supplied task or an open issue. Pick the package responsible for the behaviour and describe the expected result before editing.
 
 - `packages/shared` — jurisdiction metadata, category labels, title splitting, FTS query builder, and calendar date helpers.
 - `packages/public-portal` — published Orange County council allowlist and date floor (`2020-01-01`).
