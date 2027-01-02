@@ -2,6 +2,7 @@ import type {
   Document,
   DocumentPage,
 } from "../archive-types.js";
+import { transcriptNoticeForCategory } from "../transcript-notice.js";
 
 export interface PublicDocumentJson {
   readonly id: string;
@@ -10,6 +11,7 @@ export interface PublicDocumentJson {
   readonly pageCount: number;
   readonly category: string;
   readonly meetingDate: string | null;
+  readonly transcriptNotice: string | null;
 }
 
 export function encodePublicDocument(doc: Document): PublicDocumentJson {
@@ -20,6 +22,7 @@ export function encodePublicDocument(doc: Document): PublicDocumentJson {
     pageCount: doc.pageCount,
     category: doc.category,
     meetingDate: doc.meetingDate,
+    transcriptNotice: transcriptNoticeForCategory(doc.category),
   };
 }
 

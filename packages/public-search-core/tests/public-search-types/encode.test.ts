@@ -13,6 +13,9 @@ import {
   encodePublicDocument,
 } from "../../src/public-search-types/documents.js";
 import {
+  TRANSCRIPT_NOTICE,
+} from "../../src/transcript-notice.js";
+import {
   encodePublicSearchResponse,
 } from "../../src/public-search-types/hits.js";
 import {
@@ -275,11 +278,19 @@ describe("encodePublicDocument", () => {
       pageCount: 150,
       category: "irvine.finance.adopted-budget",
       meetingDate: "2025-06-10",
+      transcriptNotice: null,
     });
     expect("tenantId" in encoded).toBe(false);
     expect("contentHash" in encoded).toBe(false);
     expect("metadata" in encoded).toBe(false);
     expect("format" in encoded).toBe(false);
+  });
+
+  it("carries the transcript notice only for categories ending in .transcript", () => {
+    const transcript = encodePublicDocument(makeDocument({ category: "oakridge.council.transcript" }));
+    expect(transcript.transcriptNotice).toBe(TRANSCRIPT_NOTICE);
+    const minutes = encodePublicDocument(makeDocument({ category: "oakridge.council.minutes" }));
+    expect(minutes.transcriptNotice).toBeNull();
   });
 
   it("encodes null meetingDate", () => {

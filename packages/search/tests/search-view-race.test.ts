@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TRANSCRIPT_NOTICE } from "@councilalerts/public-search-core";
 
 const INDEX_HTML = readFileSync(
   join(import.meta.dirname, "../src/app/index.html"),
@@ -674,5 +675,84 @@ describe("search app latest-request wins", () => {
     await flushMicrotasks();
     expect(resultsDiv.innerHTML).toBe("");
     expect(documentDiv.textContent).toContain("Invalid document address");
+  });
+
+  it("shows the automatic-transcript notice above the text in both the inline viewer and full document view", async () => {
+    const app = await bootApp("/?q=parks");
+    app.lastRequest("/api/catalog").resolveJson(makeCatalog());
+    app.lastRequest("/api/search").resolveJson(
+      makeSearchResponse({ heading: "Oakridge Council — Transcript", snippet: "Discussed <<parks>>.", documentId: "doc-tx" }),
+    );
+    await flushMicrotasks();
+
+    const expandBtn = app.document.querySelector(".expand-toggle") as HTMLButtonElement;
+    expandBtn.click();
+    app.lastRequest("/api/documents/doc-tx/pages").resolveJson({
+      document: {
+        id: "doc-tx",
+        title: "Oakridge Council — Transcript",
+        source: "https://example.invalid/watch/1",
+        pageCount: 1,
+        category: "oakridge.council.transcript",
+        meetingDate: "2026-03-15",
+        transcriptNotice: TRANSCRIPT_NOTICE,
+      },
+      pages: [{ pageNumber: 1, content: "[00:00:10] Welcome to the parks hearing." }],
+      total: 1,
+      offset: 0,
+      limit: 5,
+    });
+    await flushMicrotasks();
+
+    const inlineDetail = app.document.querySelector(".result-detail") as HTMLElement;
+    const inlineNotice = inlineDetail.querySelector(".transcript-notice") as HTMLElement;
+    const inlinePage = inlineDetail.querySelector(".page") as HTMLElement;
+    expect(inlineNotice.textContent).toBe(TRANSCRIPT_NOTICE);
+    expect(Boolean(inlineNotice.compareDocumentPosition(inlinePage) & app.window.Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    const readLink = inlineDetail.querySelector(".doc-link") as HTMLAnchorElement;
+    readLink.click();
+    app.lastRequest("/api/documents/doc-tx/pages").resolveJson({
+      document: {
+        id: "doc-tx",
+        title: "Oakridge Council — Transcript",
+        source: "https://example.invalid/watch/1",
+        pageCount: 1,
+        category: "oakridge.council.transcript",
+        meetingDate: "2026-03-15",
+        transcriptNotice: TRANSCRIPT_NOTICE,
+      },
+      pages: [{ pageNumber: 1, content: "[00:00:10] Welcome to the parks hearing." }],
+      total: 1,
+      offset: 0,
+      limit: 10,
+    });
+    await flushMicrotasks();
+
+    const docView = app.document.querySelector(".doc-view") as HTMLElement;
+    const docNotice = docView.querySelector(".transcript-notice") as HTMLElement;
+    const docPages = docView.querySelector("#doc-pages") as HTMLElement;
+    expect(docNotice.textContent).toBe(TRANSCRIPT_NOTICE);
+    expect(Boolean(docNotice.compareDocumentPosition(docPages) & app.window.Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    const app2 = await bootApp("/doc/doc-min");
+    app2.lastRequest("/api/catalog").resolveJson(makeCatalog());
+    app2.lastRequest("/api/documents/doc-min/pages").resolveJson({
+      document: {
+        id: "doc-min",
+        title: "Oakridge Council — Minutes",
+        source: "https://example.invalid/minutes.pdf",
+        pageCount: 1,
+        category: "oakridge.council.minutes",
+        meetingDate: "2026-03-15",
+        transcriptNotice: null,
+      },
+      pages: [{ pageNumber: 1, content: "Minutes of the meeting." }],
+      total: 1,
+      offset: 0,
+      limit: 10,
+    });
+    await flushMicrotasks();
+    expect(app2.document.querySelector(".transcript-notice")).toBeNull();
   });
 });
