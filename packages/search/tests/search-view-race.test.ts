@@ -83,7 +83,9 @@ function makeSearchResponse(opts: {
   documentId?: string;
   sort?: string;
   totalGroups?: number;
+  totalMatches?: number;
   matchingDocuments?: number;
+  matchingDocumentsCapped?: boolean;
   matchingJurisdictions?: number;
   offset?: number;
 }) {
@@ -91,8 +93,9 @@ function makeSearchResponse(opts: {
   return {
     offset: opts.offset ?? 0,
     totalGroups: opts.totalGroups ?? 1,
+    totalMatches: opts.totalMatches ?? opts.matchingDocuments ?? 1,
     matchingDocuments: opts.matchingDocuments ?? 1,
-    matchingDocumentsCapped: false,
+    matchingDocumentsCapped: opts.matchingDocumentsCapped ?? false,
     matchingJurisdictions: opts.matchingJurisdictions ?? 1,
     sort: opts.sort ?? "date",
     coverageNotice: null,
@@ -754,5 +757,25 @@ describe("search app latest-request wins", () => {
     });
     await flushMicrotasks();
     expect(app2.document.querySelector(".transcript-notice")).toBeNull();
+  });
+
+  it("notes on the page when relevance ranks from the newest matches", async () => {
+    const app = await bootApp("/?q=short+term+rental&sort=relevance");
+    app.lastRequest("/api/catalog").resolveJson(makeCatalog());
+    const resultsDiv = app.document.getElementById("results") as HTMLDivElement;
+
+    app.lastRequest("/api/search").resolveJson(
+      makeSearchResponse({
+        heading: "Short Term Rental Rules",
+        snippet: "<<Short>> <<term>> <<rental>> rules.",
+        sort: "relevance",
+        matchingDocuments: 120,
+        matchingDocumentsCapped: true,
+        matchingJurisdictions: 12,
+      }),
+    );
+    await flushMicrotasks();
+    expect(resultsDiv.textContent).toContain("120+ documents");
+    expect(resultsDiv.textContent).toContain("ranked from newest matches");
   });
 });

@@ -86,7 +86,7 @@ const SEARCH_INPUT_SCHEMA = z
       .optional(),
     sort: z
       .enum(["relevance", "date"])
-      .describe("Result ordering: date (newest first, default) or relevance.")
+      .describe("Result ordering: date (newest first, default) or relevance (ranks newest 150 candidates by keyword density).")
       .optional(),
     offset: z
       .number()

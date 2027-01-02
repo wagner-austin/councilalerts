@@ -34,11 +34,19 @@ export function resultsCountLine(
   const capped = response.matchingDocumentsCapped === true;
   const plural = matched === 1 && !capped ? "" : "s";
   const line = `${matched.toLocaleString("en-US")}${capped ? "+" : ""} matching document${plural} for ${subject}`;
+  if (response.sort === PublicSearchSort.Relevance) {
+    if (capped) {
+      return `${line} (ranked from the newest candidates)`;
+    }
+    if (matched > response.totalMatches) {
+      return `${line}; the ${response.totalMatches.toLocaleString("en-US")} most relevant among the newest matches are listed`;
+    }
+    return line;
+  }
   if (matched <= response.totalMatches) {
     return line;
   }
-  const which = response.sort === PublicSearchSort.Date ? "newest" : "most relevant";
-  return `${line}; the ${response.totalMatches.toLocaleString("en-US")} ${which} are listed`;
+  return `${line}; the ${response.totalMatches.toLocaleString("en-US")} newest are listed`;
 }
 
 export interface PageShellParts {

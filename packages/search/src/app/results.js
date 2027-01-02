@@ -167,11 +167,15 @@ export function renderResults(data, elapsed) {
     }
 
     var capped = data.matchingDocumentsCapped === true;
+    var recentNote = data.sort === "relevance" && (capped || data.matchingDocuments > data.totalMatches)
+        ? " &middot; ranked from newest matches"
+        : "";
     var html = scopeSlot(data.offset) + relaxedNotice(data) +
         '<div class="results-meta">' +
         "<span>" + escapeHtml(formatCount(data.matchingDocuments) + (capped ? "+" : "")) +
         (data.matchingDocuments === 1 && !capped ? " document" : " documents") +
         ' in <span id="matched-where">' + matchedWhere(data) + "</span>" +
+        recentNote +
         " &middot; " + elapsed + "ms" +
         '</span><span id="filter-chips">' + activeFilterChips() + "</span>" +
         "</div>";
