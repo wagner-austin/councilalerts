@@ -181,6 +181,19 @@ function extractWindowCount(rows: readonly ArchiveRawRow[], column: string): num
   return zBigIntCount.parse(first[column]);
 }
 
+function parseHmsSeconds(text: string): number | null {
+  if (text.length === 0) return null;
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text);
+  if (match === null) return null;
+  const first = Number.parseInt(match[1] ?? "", 10);
+  const second = Number.parseInt(match[2] ?? "", 10);
+  if (match[3] !== undefined) {
+    const third = Number.parseInt(match[3], 10);
+    return first * 3600 + second * 60 + third;
+  }
+  return first * 60 + second;
+}
+
 function decodeArchiveSearchMatch(row: ArchiveRawRow): PublicSearchMatch {
   const parsed = zSearchRow.parse(row);
   if (parsed.home_meeting_id === null && parsed.meeting_links.length > 0) {
@@ -206,6 +219,7 @@ function decodeArchiveSearchMatch(row: ArchiveRawRow): PublicSearchMatch {
       "search.group_match_count must count at least the match it is on, got 0",
     );
   }
+  const firstPageTimestamp = parsed.first_page_timestamp ?? "";
   return {
     title: parsed.title,
     documentId: parsed.document_id,
@@ -214,8 +228,9 @@ function decodeArchiveSearchMatch(row: ArchiveRawRow): PublicSearchMatch {
     rank: parsed.rank,
     category: parsed.category,
     source: parsed.source,
-    firstPageTimestamp: parsed.first_page_timestamp ?? "",
-    deepLinkSeconds: parsed.deep_link_seconds ?? null,
+    firstPageTimestamp,
+    deepLinkSeconds:
+      parsed.deep_link_seconds ?? parseHmsSeconds(firstPageTimestamp),
     meetingDate: parsed.meeting_date,
     meetingLinks: parsed.meeting_links,
     homeMeetingId: parsed.home_meeting_id,

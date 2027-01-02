@@ -186,5 +186,25 @@ BEGIN
     RAISE EXCEPTION 'NARROW phrase mismatch: tg=% tc=% md=% capped=%', v_tg, v_tc, v_md, v_capped;
   END IF;
 
+  -- 5. Deep-link fallback: when snippet has no timestamp, fall back to the first page timestamp.
+  IF public._compute_deep_link_seconds(
+       E'[04:12:38 - 04:16:08]\n\n[04:12:38] Opening.\n[04:15:41] Melinda Liu has staff capable of drafting.',
+       '<<Melinda>> <<Liu>> has <<staff>> capable of <<drafting>>'
+     ) <> 15158 THEN
+    RAISE EXCEPTION 'DEEP_LINK fallback expected 15158 for snippet without timestamp';
+  END IF;
+  IF public._compute_deep_link_seconds(
+       'Agenda item with no timestamps.',
+       'Agenda <<item>>'
+     ) IS NOT NULL THEN
+    RAISE EXCEPTION 'DEEP_LINK expected NULL for untimestamped page';
+  END IF;
+  IF public._compute_deep_link_seconds(
+       E'[04:12:38 - 04:16:08]\n\n[04:12:38] Opening.\n[04:15:41] Melinda Liu has staff.',
+       '[04:15:41] <<Melinda>>'
+     ) < 15158 THEN
+    RAISE EXCEPTION 'DEEP_LINK with snippet timestamp dropped below first page timestamp';
+  END IF;
+
   RAISE NOTICE 'archive_search_paging.sql: all assertions passed';
 END $$;

@@ -51,15 +51,15 @@ DECLARE
   segment_start_sec INT;
   segment_end_sec INT;
 BEGIN
-  snippet_first_marker := substring(p_snippet from '\[(\d{1,2}:\d{2}(?::\d{2})?)\]');
-  IF snippet_first_marker IS NULL THEN
-    RETURN NULL;
-  END IF;
-
   SELECT array_agg(m[1] ORDER BY ord) INTO marker_strings
   FROM regexp_matches(p_content, '\[(\d{1,2}:\d{2}(?::\d{2})?)\]', 'g') WITH ORDINALITY t(m, ord);
   IF marker_strings IS NULL THEN
     RETURN NULL;
+  END IF;
+
+  snippet_first_marker := substring(p_snippet from '\[(\d{1,2}:\d{2}(?::\d{2})?)\]');
+  IF snippet_first_marker IS NULL THEN
+    RETURN public._ts_to_seconds(marker_strings[1]);
   END IF;
 
   snippet_first_idx := array_position(marker_strings, snippet_first_marker);
