@@ -8,36 +8,13 @@ import type { ArchiveQueryClient, ArchiveQueryPool, ArchiveQueryResult } from ".
 import {
   ARCHIVE_GET_CACHE_CONTROL,
   ARCHIVE_NO_STORE_CACHE_CONTROL,
-  handleArchiveRequest,
+  createArchiveApp,
 } from "../src/routes.js";
-import type { ArchiveHttpResponse, ArchiveRouteOptions } from "../src/routes.js";
+import type { ArchiveRouteOptions } from "../src/routes.js";
 
 const DOC_ID = "11111111-1111-4111-8111-111111111111";
 const TENANT_ID = "22222222-2222-4222-8222-222222222222";
 const PAGE_ID = "33333333-3333-4333-8333-333333333333";
-
-class CapturedResponse implements ArchiveHttpResponse {
-  status = 0;
-  readonly headers = new Map<string, string>();
-  body = "";
-
-  setHeader(name: string, value: number | string | readonly string[]): this {
-    this.headers.set(name.toLowerCase(), Array.isArray(value) ? value.join(", ") : String(value));
-    return this;
-  }
-
-  writeHead(statusCode: number): this {
-    this.status = statusCode;
-    return this;
-  }
-
-  end(chunk?: string): this {
-    if (chunk !== undefined) {
-      this.body += chunk;
-    }
-    return this;
-  }
-}
 
 function makePool(
   handler: (text: string, values?: readonly unknown[]) => Promise<ArchiveQueryResult>,
@@ -56,15 +33,18 @@ async function dispatch(
   method: string,
   url: string | undefined,
   handler: (text: string, values?: readonly unknown[]) => Promise<ArchiveQueryResult>,
-  options: ArchiveRouteOptions = {},
-): Promise<{ readonly res: CapturedResponse; readonly logs: readonly unknown[][] }> {
+  options: ArchiveRouteOptions = { siteOrigin: "https://example.com" },
+): Promise<{
+  readonly res: { readonly status: number; readonly headers: Headers; readonly body: string };
+  readonly logs: readonly unknown[][];
+}> {
   const logs: unknown[][] = [];
   const pool = makePool(handler);
-  const reads = createArchiveReads(() => pool, (...args) => logs.push([...args]),
-  );
-  const res = new CapturedResponse();
-  await handleArchiveRequest({ method, url }, res, reads, options);
-  return { res, logs };
+  const reads = createArchiveReads(() => pool, (...args) => logs.push([...args]));
+  const app = createArchiveApp(reads, options);
+  const response = await app.request(url ?? "/", { method });
+  const body = await response.text();
+  return { res: { status: response.status, headers: response.headers, body }, logs };
 }
 
 describe("archive-web routes", () => {
@@ -126,15 +106,16 @@ describe("archive-web routes", () => {
 
     const timeoutHandler = async (text: string): Promise<ArchiveQueryResult> => {
       if (text.includes("archive_search(")) {
-        throw Object.assign(
-          new Error("canceling statement due to statement timeout"),
-          { code: "57014" },
-        );
+        const err = new Error("canceling statement due to statement timeout") as Error & { code: string };
+        err.code = "57014";
+        throw err;
       }
       return { rows: [] };
     };
+
     const timeoutJson = await dispatch("GET", "/public/search?q=slow", timeoutHandler, {
       statementTimeoutMs: 2000,
+      siteOrigin: "https://example.com",
     });
     expect(timeoutJson.res.status).toBe(PUBLIC_SEARCH_TIMEOUT_STATUS);
     expect(JSON.parse(timeoutJson.res.body)).toMatchObject({
@@ -144,6 +125,7 @@ describe("archive-web routes", () => {
 
     const timeoutHtml = await dispatch("GET", "/public/search.html?q=slow", timeoutHandler, {
       statementTimeoutMs: 2000,
+      siteOrigin: "https://example.com",
     });
     expect(timeoutHtml.res.status).toBe(PUBLIC_SEARCH_TIMEOUT_STATUS);
     expect(timeoutHtml.res.headers.get("content-type")).toBe("text/html; charset=utf-8");

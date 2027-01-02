@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { getRequestListener } from "@hono/node-server";
 import { Pool } from "pg";
 import { requireSiteOrigin } from "@councilalerts/shared";
 import { formatErrorChain } from "@councilalerts/public-search-core";
@@ -12,8 +13,8 @@ import {
 import type { ArchiveMcpOptions } from "./mcp.js";
 import { createArchiveReads } from "./reads-archive.js";
 import type { ArchiveQueryPool } from "./reads-archive.js";
-import { handleArchiveRequest } from "./routes.js";
-import type { ArchiveHttpResponse, ArchiveRouteOptions } from "./routes.js";
+import { createArchiveApp } from "./routes.js";
+import type { ArchiveRouteOptions } from "./routes.js";
 
 export const DEFAULT_ARCHIVE_HOST = "0.0.0.0";
 
@@ -129,8 +130,11 @@ export function requireBoundPort(address: ReturnType<ReturnType<typeof createSer
   return address.port;
 }
 
-export interface UnhandledErrorResponse extends ArchiveHttpResponse {
+export interface UnhandledErrorResponse {
   readonly headersSent: boolean;
+  setHeader(name: string, value: number | string | readonly string[]): unknown;
+  writeHead(statusCode: number): unknown;
+  end(chunk?: string): unknown;
 }
 
 export function writeUnhandledArchiveError(
@@ -163,10 +167,11 @@ export async function startArchiveServer<TPool>(
       ? { statementTimeoutMs: options.statementTimeoutMs }
       : {}),
   };
+  const archiveListener = getRequestListener(createArchiveApp(reads, options).fetch);
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const handled = isArchiveMcpUrl(req.url)
       ? handleArchiveMcpRequest(req, res, reads, mcpOptions)
-      : handleArchiveRequest(req, res, reads, options);
+      : archiveListener(req, res);
     void handled.catch((error: unknown) => {
       writeUnhandledArchiveError(req.method, req.url, res, reads.log, error);
     });

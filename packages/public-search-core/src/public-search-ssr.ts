@@ -1,3 +1,4 @@
+import { html, raw } from "hono/html";
 import type {
   PublicFiledUnderJson,
   PublicSearchGroupJson,
@@ -7,23 +8,16 @@ import type {
   PublicSearchMeetingJson,
 } from "./public-search-types/groups.js";
 
-export function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+export function escapeHtml(text: string): string {
+  return String(html`${text}`);
 }
 
 export function renderSnippet(snippet: string): string {
-
-  let html = escapeHtml(snippet)
-    .replace(/&lt;&lt;/g, "MO")
-    .replace(/&gt;&gt;/g, "MC");
-  html = html.replace(/(https?:\/\/[^\s<>"'\)]+)/g, (match) => {
-
-    const stripped = match.replace(/M[OC]/g, "");
+  let out = escapeHtml(snippet)
+    .replace(/&lt;&lt;/g, "\u0001MO\u0001")
+    .replace(/&gt;&gt;/g, "\u0001MC\u0001");
+  out = out.replace(/(https?:\/\/[^\s<>"'\)]+)/g, (match) => {
+    const stripped = match.replace(/\u0001M[OC]\u0001/g, "");
     const trailingMatch = stripped.match(/[.,;:!?]+$/);
     const trailingPunct = trailingMatch !== null ? trailingMatch[0] : "";
     const bareUrl = stripped.slice(
@@ -35,24 +29,14 @@ export function renderSnippet(snippet: string): string {
       trailingPunct
     );
   });
-  return html
-    .replace(/MO/g, "<mark>")
-    .replace(/MC/g, "</mark>");
+  return out
+    .replace(/\u0001MO\u0001/g, "<mark>")
+    .replace(/\u0001MC\u0001/g, "</mark>");
 }
 
 const _MONTH_LABELS: readonly string[] = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
 export function formatDate(iso: string | null): string {
@@ -64,13 +48,10 @@ export function formatDate(iso: string | null): string {
   const yearStr = iso.slice(0, firstDash);
   const monthStr = iso.slice(firstDash + 1, lastDash);
   const dayStr = iso.slice(lastDash + 1);
-  if (yearStr.length === 0) return iso;
-  if (monthStr.length === 0) return iso;
-  if (dayStr.length === 0) return iso;
+  if (yearStr.length === 0 || monthStr.length === 0 || dayStr.length === 0) return iso;
   const monthIdx = Number.parseInt(monthStr, 10) - 1;
   const day = Number.parseInt(dayStr, 10);
-  if (!Number.isInteger(monthIdx)) return iso;
-  if (!Number.isInteger(day)) return iso;
+  if (!Number.isInteger(monthIdx) || !Number.isInteger(day)) return iso;
   const monthLabel = _MONTH_LABELS[monthIdx];
   if (monthLabel === undefined) return iso;
   return `${monthLabel}. ${String(day)}, ${yearStr}`;
@@ -93,7 +74,7 @@ export function timestampedSourceUrl(
 export function renderMeetingGroup(group: PublicSearchGroupJson): string {
   const more = group.moreMatches === 0
     ? []
-    : [`  <p class="more-matches">${String(group.moreMatches)} more match${group.moreMatches === 1 ? "" : "es"} in this meeting</p>`];
+    : [String(html`  <p class="more-matches">${group.moreMatches} more match${group.moreMatches === 1 ? "" : "es"} in this meeting</p>`)];
   return [
     '<section class="meeting">',
     ...(group.meeting === null ? [] : renderMeetingHeader(group.meeting)),
@@ -105,21 +86,23 @@ export function renderMeetingGroup(group: PublicSearchGroupJson): string {
 
 function renderMeetingHeader(meeting: PublicSearchMeetingJson): readonly string[] {
   const agenda = meeting.agendaUrl !== null && isPublicHttpLink(meeting.agendaUrl)
-    ? ` &middot; <a class="result-source" href="${escapeHtml(meeting.agendaUrl)}" rel="noopener" target="_blank">Open agenda &#8599;</a>`
+    ? html` &middot; <a class="result-source" href="${meeting.agendaUrl}" rel="noopener" target="_blank">Open agenda &#8599;</a>`
     : "";
   const video = meeting.videoUrl !== null && isPublicHttpLink(meeting.videoUrl)
-    ? ` &middot; <a class="result-source" href="${escapeHtml(meeting.videoUrl)}" rel="noopener" target="_blank">Watch &#8599;</a>`
+    ? html` &middot; <a class="result-source" href="${meeting.videoUrl}" rel="noopener" target="_blank">Watch &#8599;</a>`
     : "";
   return [
-    `  <h2 class="meeting-title">${escapeHtml(meeting.jurisdictionLabel)} ${escapeHtml(meeting.bodyLabel)} &middot; ` +
-      `${escapeHtml(meeting.meetingTypeLabel)} &middot; ${escapeHtml(formatDate(meeting.date))}</h2>`,
-    `  <p class="meeting-meta">${escapeHtml(meeting.meetingName)}${agenda}${video}</p>`,
+    String(html`  <h2 class="meeting-title">${meeting.jurisdictionLabel} ${meeting.bodyLabel} &middot; ${meeting.meetingTypeLabel} &middot; ${formatDate(meeting.date)}</h2>`),
+    String(html`  <p class="meeting-meta">${meeting.meetingName}${agenda}${video}</p>`),
   ];
 }
 
 function renderPlacement(hit: PublicSearchHitJson): string {
   const items = hit.items.map((item) =>
-    item.number === null ? `Item: ${escapeHtml(item.title)}` : `Item ${escapeHtml(item.number)} ${escapeHtml(item.title)}`);
+    item.number === null
+      ? String(html`Item: ${item.title}`)
+      : String(html`Item ${item.number} ${item.title}`),
+  );
   const listed = hit.matchingPages.map(String).join(", ");
   const pages = hit.matchingPageCount === 0
     ? []
@@ -135,8 +118,8 @@ function renderOtherMeetings(hit: PublicSearchHitJson, meeting: PublicSearchMeet
   const named = others.map((link) => {
     const item = link.agendaItem === null
       ? ""
-      : `, item ${escapeHtml(link.agendaItem.number ?? link.agendaItem.title)}`;
-    return `${escapeHtml(formatDate(link.date))} ${escapeHtml(link.meetingName)} (${link.role}${item})`;
+      : html`, item ${link.agendaItem.number ?? link.agendaItem.title}`;
+    return String(html`${formatDate(link.date)} ${link.meetingName} (${link.role}${item})`);
   });
   return `  <p class="result-filed-under">Also in ${named.join("; ")}</p>`;
 }
@@ -144,36 +127,35 @@ function renderOtherMeetings(hit: PublicSearchHitJson, meeting: PublicSearchMeet
 function renderResultArticle(hit: PublicSearchHitJson, meeting: PublicSearchMeetingJson | null): string {
   const dateLabel = formatDate(hit.meetingDate);
   const sourceHref = timestampedSourceUrl(hit.source, hit.deepLinkSeconds);
-  const datePart = dateLabel.length > 0 ? ` · ${escapeHtml(dateLabel)}` : "";
-
+  const datePart = dateLabel.length > 0 ? html` · ${dateLabel}` : "";
   const sourceLink = isPublicHttpLink(sourceHref)
-    ? ` &mdash; <a class="result-source" href="${escapeHtml(sourceHref)}" rel="noopener" target="_blank">Open source &#8599;</a>`
+    ? html` &mdash; <a class="result-source" href="${sourceHref}" rel="noopener" target="_blank">Open source &#8599;</a>`
     : "";
-
   const agendaLink =
     hit.meetingAgendaUrl !== null && isPublicHttpLink(hit.meetingAgendaUrl) && hit.meetingAgendaUrl !== meeting?.agendaUrl
-      ? ` &middot; <a class="result-source" href="${escapeHtml(hit.meetingAgendaUrl)}" rel="noopener" target="_blank">Open agenda &#8599;</a>`
+      ? html` &middot; <a class="result-source" href="${hit.meetingAgendaUrl}" rel="noopener" target="_blank">Open agenda &#8599;</a>`
       : "";
+  const itemPart = hit.agendaItem === null ? "" : html` · Item ${hit.agendaItem}`;
+  const heading = meeting === null
+    ? html`  <h2 class="result-title" title="${hit.title}">${hit.heading}</h2>`
+    : html`  <h3 class="result-title" title="${hit.title}">${hit.heading}</h3>`;
 
-  const itemPart = hit.agendaItem === null ? "" : ` · Item ${escapeHtml(hit.agendaItem)}`;
-
-  const level = meeting === null ? "h2" : "h3";
   return [
     '<article class="result">',
-    `  <${level} class="result-title" title="${escapeHtml(hit.title)}">${escapeHtml(hit.heading)}</${level}>`,
+    String(heading),
     '  <p class="result-meta">',
-    `    <strong>${escapeHtml(hit.jurisdictionLabel)}</strong>`,
-    ` · ${escapeHtml(hit.bodyLabel)}`,
-    ` · <span class="chip">${escapeHtml(hit.docTypeLabel)}</span>`,
-    `${datePart}${itemPart}`,
+    String(html`    <strong>${hit.jurisdictionLabel}</strong>`),
+    String(html` · ${hit.bodyLabel}`),
+    String(html` · <span class="chip">${hit.docTypeLabel}</span>`),
+    String(html`${datePart}${itemPart}`),
     ` · Page ${String(hit.pageNumber)}`,
-    sourceLink,
-    agendaLink,
+    String(sourceLink),
+    String(agendaLink),
     "  </p>",
     renderPlacement(hit),
     renderOtherMeetings(hit, meeting),
     renderAlsoFiledUnder(hit.alsoFiledUnder),
-    `  <p class="result-snippet">${renderSnippet(hit.snippet)}</p>`,
+    String(html`  <p class="result-snippet">${raw(renderSnippet(hit.snippet))}</p>`),
     "</article>",
   ].join("\n");
 }
@@ -183,10 +165,7 @@ function renderAlsoFiledUnder(
 ): string {
   if (filedUnder.length === 0) return "";
   const labels = filedUnder
-    .map(
-      (entry) =>
-        `${escapeHtml(entry.jurisdictionLabel)} ${escapeHtml(entry.bodyLabel)} (${escapeHtml(entry.docTypeLabel)})`,
-    )
+    .map((entry) => String(html`${entry.jurisdictionLabel} ${entry.bodyLabel} (${entry.docTypeLabel})`))
     .join(", ");
   return `  <p class="result-filed-under">Also filed under ${labels}</p>`;
 }
@@ -265,7 +244,6 @@ export const SSR_STYLES: string = [
   "  background: var(--card-bg); border: 1px solid var(--card-border);",
   "  border-radius: 10px; padding: 2rem; text-align: center; color: var(--fg-muted);",
   "}",
-
   ".relaxed-notice {",
   "  border-left: 3px solid var(--accent); background: var(--card-bg);",
   "  padding: 0.75rem 1rem; margin-bottom: 1.25rem; border-radius: 0 6px 6px 0;",

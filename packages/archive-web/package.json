@@ -14,10 +14,12 @@
     "build": "tsc"
   },
   "dependencies": {
-    "@councilalerts/shared": "*",
     "@councilalerts/public-portal": "*",
     "@councilalerts/public-search-core": "*",
+    "@councilalerts/shared": "*",
+    "@hono/node-server": "2.2.0",
     "@modelcontextprotocol/sdk": "1.32.1",
+    "hono": "5.0.8",
     "pg": "8.23.0",
     "zod": "4.6.7"
   }

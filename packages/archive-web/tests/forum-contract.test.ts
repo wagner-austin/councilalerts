@@ -2,27 +2,11 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createArchiveReads } from "../src/reads-archive.js";
 import type { ArchiveQueryClient, ArchiveQueryPool, ArchiveQueryResult } from "../src/reads-archive.js";
-import { handleArchiveRequest } from "../src/routes.js";
-import type { ArchiveHttpResponse } from "../src/routes.js";
+import { createArchiveApp } from "../src/routes.js";
 
 const DOC_BOUND = "11111111-1111-4111-8111-111111111111";
 const DOC_UNBOUND = "22222222-2222-4222-8222-222222222222";
 
-class JsonCaptureResponse implements ArchiveHttpResponse {
-  status = 0;
-  body = "";
-  setHeader(): this {
-    return this;
-  }
-  writeHead(statusCode: number): this {
-    this.status = statusCode;
-    return this;
-  }
-  end(chunk?: string): this {
-    if (chunk !== undefined) this.body += chunk;
-    return this;
-  }
-}
 
 function makeFixtureRows(): readonly Readonly<Record<string, unknown>>[] {
   return [
@@ -201,10 +185,8 @@ describe("CivicForum search wire contract", () => {
       query: handler,
     };
     const reads = createArchiveReads(() => pool, () => undefined);
-    const res = new JsonCaptureResponse();
-    await handleArchiveRequest({ method: "GET", url }, res, reads, {
-      siteOrigin: "https://example.com",
-    });
+    const app = createArchiveApp(reads, { siteOrigin: "https://example.com" });
+    const res = await app.request(url, { method: "GET" });
 
     expect(res.status).toBe(200);
     expect(capturedParams).toHaveLength(1);
@@ -214,7 +196,7 @@ describe("CivicForum search wire contract", () => {
     expect(capturedParams[0]?.[5]).toEqual(["irvine"]);
     expect(capturedParams[0]?.[6]).toBe("%.council.%");
 
-    const parsed: unknown = JSON.parse(res.body);
+    const parsed: unknown = JSON.parse(await res.text());
     assertForumContractPayload(parsed);
   });
 });
