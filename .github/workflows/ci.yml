@@ -47,6 +47,34 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/init.sql
           psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/archive_search.sql
           psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/tests/archive_search_paging.sql
+          psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/tests/load_transcript.sql
+      - name: Verify load_transcript guards in PostgreSQL 16
+        env:
+          PGPASSWORD: testpassword
+        run: |
+          if psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -v meeting_id=99003 -f schema/undo_transcript.sql; then exit 1; fi
+          if { cat schema/load_transcript_stage.sql; printf "COPY _lt_raw_json (payload) FROM STDIN WITH (FORMAT csv, QUOTE E'\\x01', DELIMITER E'\\x02');\n{\"segments\":[{\"start\":1,\"end\":2,\"text\":\"First\"}]}\n\\.\n"; cat schema/load_transcript.sql; } | psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -v meeting_id=99001 -v source_url='https://example.invalid/watch?v=u1' -v dry_run=0 && { cat schema/load_transcript_stage.sql; printf "COPY _lt_raw_json (payload) FROM STDIN WITH (FORMAT csv, QUOTE E'\\x01', DELIMITER E'\\x02');\n{\"segments\":[{\"start\":1,\"end\":2,\"text\":\"Dup\"}]}\n\\.\n"; cat schema/load_transcript.sql; } | psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -v meeting_id=99001 -v source_url='https://example.invalid/watch?v=u2' -v dry_run=0; then exit 1; fi
+          psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -v meeting_id=99001 -f schema/undo_transcript.sql
+          psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -c "INSERT INTO public.documents (id, tenant_id, title, source, page_count, format, category, created_at, metadata, content_hash, meeting_date, content_revision, minutes_rule_version, doc_tsv) VALUES ('00000000-0000-0000-0000-000000009904', '00000000-0000-0000-0000-000000000009', 'Unlinked', 'https://example.invalid/unlinked', 1, 'txt', 'city-of-orange.council.transcript', now(), '{\"date\":\"2026-04-07\"}', repeat('b',64), '2026-04-07', 1, 0, to_tsvector('english', 'unlinked'));"
+          if { cat schema/load_transcript_stage.sql; printf "COPY _lt_raw_json (payload) FROM STDIN WITH (FORMAT csv, QUOTE E'\\x01', DELIMITER E'\\x02');\n{\"segments\":[{\"start\":1,\"end\":2,\"text\":\"Unlinked dup\"}]}\n\\.\n"; cat schema/load_transcript.sql; } | psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -v meeting_id=99001 -v source_url='https://example.invalid/watch?v=u3' -v dry_run=0; then exit 1; fi
+          psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -c "DELETE FROM public.documents WHERE id = '00000000-0000-0000-0000-000000009904';"
+          if { cat schema/load_transcript_stage.sql; printf "COPY _lt_raw_json (payload) FROM STDIN WITH (FORMAT csv, QUOTE E'\\x01', DELIMITER E'\\x02');\n{\"segments\":[{\"start\":1,\"end\":2,\"text\":\"Actual text\"}]}\n\\.\nCOPY _lt_corrections (time_sec, heard_text, right_text, minutes_ref) FROM STDIN WITH (FORMAT csv, HEADER true, DELIMITER E'\\t', QUOTE E'\\x01');\ntime_sec\theard_text\tright_text\tminutes_ref\n1\tMissing phrase\tFixed\tMinutes 2026-04-07\n\\.\n"; cat schema/load_transcript.sql; } | psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -v meeting_id=99001 -v source_url='https://example.invalid/watch?v=m1' -v dry_run=0; then exit 1; fi
+      - name: Verify make load-transcript and undo-transcript in PostgreSQL 16
+        env:
+          PGPASSWORD: testpassword
+        run: |
+          printf '{"segments":[{"start":1,"end":5,"text":"Council Member Still called to order."},{"start":12,"end":45,"text":"Noise."}]}\n' > /tmp/ok.json
+          printf '10.0\t50.0' > /tmp/sil_nonl.tsv
+          printf 'time_sec\theard_text\tright_text\tminutes_ref\n1\tCouncil Member Still\tCouncil Member Stilton\tMinutes 2026-04-07' > /tmp/corr_nonl.tsv
+          make load-transcript PSQL="psql -h 127.0.0.1" PG_USER=postgres DB=archive_test MEETING_ID=99001 SOURCE_URL=https://example.invalid/watch?v=mk1 TRANSCRIPT_JSON=/tmp/ok.json SILENCE_TSV=/tmp/sil_nonl.tsv CORRECTIONS_TSV=/tmp/corr_nonl.tsv DRY_RUN=0
+          test "$(psql -h 127.0.0.1 -U postgres -d archive_test -At -c "SELECT count(*) FROM public.document_pages p JOIN public.mtg_meetings m ON m.transcript_vault_id = p.document_id WHERE m.id = 99001 AND p.content LIKE '%Council Member Stilton%' AND p.content LIKE '%[no sound]%'")" = "1"
+          make undo-transcript PSQL="psql -h 127.0.0.1" PG_USER=postgres DB=archive_test MEETING_ID=99001
+          test "$(psql -h 127.0.0.1 -U postgres -d archive_test -At -c "SELECT COALESCE(video_url, '') || '|' || COALESCE(transcript_vault_id::text, '') FROM public.mtg_meetings WHERE id = 99001")" = "https://example.invalid/old-video|"
+          printf '{"segments":[' > /tmp/bad.json
+          if make load-transcript PSQL="psql -h 127.0.0.1" PG_USER=postgres DB=archive_test MEETING_ID=99001 SOURCE_URL=https://example.invalid/v TRANSCRIPT_JSON=/tmp/bad.json; then exit 1; fi
+          if make load-transcript PSQL="psql -h 127.0.0.1" PG_USER=postgres DB=archive_test MEETING_ID=99001 SOURCE_URL=https://example.invalid/v TRANSCRIPT_JSON=/tmp/ok.json CORRECTIONS_TSV=/tmp/no-such-file.tsv; then exit 1; fi
+          if make load-transcript PSQL="psql -h 127.0.0.1" PG_USER=postgres DB=archive_test MEETING_ID=99001 SOURCE_URL=https://example.invalid/v TRANSCRIPT_JSON=/tmp/ok.json SILENCE_TSV=/tmp/no-such-file.tsv; then exit 1; fi
+          rm -f /tmp/bad.json /tmp/ok.json /tmp/sil_nonl.tsv /tmp/corr_nonl.tsv
       - name: Verify search nginx container
         run: |
           docker build -t councilalerts-search-test packages/search
