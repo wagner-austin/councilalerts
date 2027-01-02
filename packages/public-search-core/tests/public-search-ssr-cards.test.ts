@@ -234,7 +234,7 @@ describe("resultsCountLine for a bounded listing", () => {
       "67,239 matching documents for &ldquo;budget&rdquo;; the 1,000 newest are listed",
     );
     expect(resultsCountLine({ ...bounded, sort: PublicSearchSort.Relevance }, "x")).toBe(
-      "67,239 matching documents for x; the 1,000 most relevant are listed",
+      "67,239 matching documents for x; the 1,000 most relevant among the newest matches are listed",
     );
   });
 
@@ -247,6 +247,11 @@ describe("resultsCountLine for a bounded listing", () => {
     };
     expect(resultsCountLine(capped, "&ldquo;rent control&rdquo;")).toBe(
       "314+ matching documents for &ldquo;rent control&rdquo;",
+    );
+    expect(
+      resultsCountLine({ ...capped, sort: PublicSearchSort.Relevance }, "&ldquo;rent control&rdquo;"),
+    ).toBe(
+      "314+ matching documents for &ldquo;rent control&rdquo; (ranked from the newest candidates)",
     );
   });
 });

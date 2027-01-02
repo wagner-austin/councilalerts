@@ -205,7 +205,7 @@ describe("renderSearchResultsHtml", () => {
       makeResponse([makeHit()], 1057, [], 25578),
     );
     expect(html).toContain(
-      '<p class="results-meta">25,578 matching documents for &ldquo;budget&rdquo;; the 1,057 most relevant are listed</p>',
+      '<p class="results-meta">25,578 matching documents for &ldquo;budget&rdquo;; the 1,057 most relevant among the newest matches are listed</p>',
     );
     expect(html).not.toContain("1057 results");
   });

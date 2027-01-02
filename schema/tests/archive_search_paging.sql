@@ -99,6 +99,37 @@ BEGIN
   INSERT INTO document_pages (id, document_id, tenant_id, page_number, content) VALUES
     (gen_random_uuid(), v_doc_id, v_tenant, 1, 'zoning code'),
     (gen_random_uuid(), v_doc_id, v_tenant, 2, 'umbrella insurance');
+
+  FOR d IN 1..30 LOOP
+    v_doc_id := gen_random_uuid();
+    INSERT INTO documents (id, tenant_id, title, source, page_count, format, category, content_hash, meeting_date, doc_tsv)
+    VALUES (v_doc_id, v_tenant, 'StrExact-' || d, 'https://example.com/str/exact/' || d, 1, 'pdf',
+            'irvine.council.attachment', md5(v_doc_id::text), DATE '2024-05-01' + d,
+            strip(to_tsvector('english', 'short term rental permit')));
+    INSERT INTO document_pages (id, document_id, tenant_id, page_number, content)
+    VALUES (gen_random_uuid(), v_doc_id, v_tenant, 1, 'short term rental permit rules');
+  END LOOP;
+
+  FOR d IN 1..40 LOOP
+    v_doc_id := gen_random_uuid();
+    INSERT INTO documents (id, tenant_id, title, source, page_count, format, category, content_hash, meeting_date, doc_tsv)
+    VALUES (v_doc_id, v_tenant, 'StrScattered-' || d, 'https://example.com/str/scat/' || d, 2, 'pdf',
+            'irvine.council.attachment', md5(v_doc_id::text), DATE '2026-08-01',
+            strip(to_tsvector('english', 'short notice') || to_tsvector('english', 'rental agreement term')));
+    INSERT INTO document_pages (id, document_id, tenant_id, page_number, content) VALUES
+      (gen_random_uuid(), v_doc_id, v_tenant, 1, 'short notice regarding council term'),
+      (gen_random_uuid(), v_doc_id, v_tenant, 2, 'annual rental fee schedule');
+  END LOOP;
+
+  FOR d IN 1..350 LOOP
+    v_doc_id := gen_random_uuid();
+    INSERT INTO documents (id, tenant_id, title, source, page_count, format, category, content_hash, meeting_date, doc_tsv)
+    VALUES (v_doc_id, v_tenant, 'SingleWord-' || d, 'https://example.com/sw/' || d, 1, 'pdf',
+            'irvine.council.attachment', md5(v_doc_id::text), DATE '2026-11-01' - (d % 60),
+            strip(to_tsvector('english', 'pickleball court maintenance')));
+    INSERT INTO document_pages (id, document_id, tenant_id, page_number, content)
+    VALUES (gen_random_uuid(), v_doc_id, v_tenant, 1, 'pickleball court maintenance notes');
+  END LOOP;
 END $$;
 
 ANALYZE documents, document_pages, mtg_meetings, mtg_attachments, mtg_agenda_items;
@@ -173,6 +204,29 @@ BEGIN
     FROM archive_search('''zoning'' <-> ''umbrella''', 20, 0, NULL, NULL, NULL, NULL, v_cats, 'date');
   IF v_tg <> 2 OR v_tc <> 10 OR v_md <> 10 OR v_capped IS NOT FALSE THEN
     RAISE EXCEPTION 'NARROW phrase mismatch: tg=% tc=% md=% capped=%', v_tg, v_tc, v_md, v_capped;
+  END IF;
+
+  SELECT max(matching_documents), bool_or(matching_documents_capped),
+         count(*) FILTER (WHERE title LIKE 'StrScattered-%')
+    INTO v_md, v_capped, v_cp_hits
+    FROM archive_search('''short'' <-> ''term'' <-> ''rental''', 20, 0, NULL, NULL, NULL, NULL, v_cats, 'relevance');
+  IF v_md <> 30 OR v_capped IS NOT FALSE OR v_cp_hits <> 0 THEN
+    RAISE EXCEPTION 'RELEVANCE narrow phrase mismatch: md=% capped=% scattered=%', v_md, v_capped, v_cp_hits;
+  END IF;
+
+  SELECT max(total_count), max(matching_documents), bool_or(matching_documents_capped),
+         count(*) FILTER (WHERE title LIKE '%CrossPage%' OR title LIKE 'OldCross%')
+    INTO v_tc, v_md, v_capped, v_cp_hits
+    FROM archive_search('''rent'' <-> ''control''', 20, 0, NULL, NULL, NULL, NULL, v_cats, 'relevance');
+  IF v_tc <> 130 OR v_md <> 130 OR v_capped IS NOT TRUE OR v_cp_hits <> 0 THEN
+    RAISE EXCEPTION 'RELEVANCE broad phrase mismatch: tc=% md=% capped=% cp=%', v_tc, v_md, v_capped, v_cp_hits;
+  END IF;
+
+  SELECT max(total_count), max(matching_documents), bool_or(matching_documents_capped)
+    INTO v_tc, v_md, v_capped
+    FROM archive_search('''pickleball''', 20, 0, NULL, NULL, NULL, NULL, v_cats, 'relevance');
+  IF v_tc <> 150 OR v_md <> 350 OR v_capped IS NOT FALSE THEN
+    RAISE EXCEPTION 'RELEVANCE single-word mismatch: tc=% md=% capped=%', v_tc, v_md, v_capped;
   END IF;
 
   DECLARE
