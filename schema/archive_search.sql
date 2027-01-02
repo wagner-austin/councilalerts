@@ -1,11 +1,5 @@
 \set ON_ERROR_STOP on
 
--- Archive database search helper functions .
--- Single-tenant, read-only public archive: tenant arguments, SECURITY DEFINER,
--- row_security settings, and tenant_visibility checks are removed. Every table
--- referenced belongs to the thirteen archive tables in ARCHIVE_TABLES.
-
--- Helper called by _compute_deep_link_seconds to parse [MM:SS] or [HH:MM:SS].
 CREATE OR REPLACE FUNCTION public._ts_to_seconds(p_ts text) RETURNS integer
 LANGUAGE plpgsql
 IMMUTABLE
@@ -198,7 +192,6 @@ $function$;
 REVOKE ALL ON FUNCTION public.document_resolve_id(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.document_resolve_id(uuid) TO archive_reader;
 
--- Kept without proconfig and schema-qualified so PostgreSQL inlines it.
 CREATE OR REPLACE FUNCTION public.document_verified_minutes_checks(
   p_document_ids uuid[] DEFAULT NULL
 ) RETURNS TABLE(
@@ -227,7 +220,6 @@ $function$;
 REVOKE ALL ON FUNCTION public.document_verified_minutes_checks(uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.document_verified_minutes_checks(uuid[]) TO archive_reader;
 
--- (supersedes 1181_public_search_parallel_and_servable_scan.sql:63-70)
 CREATE OR REPLACE FUNCTION public.document_minutes_label_verified(
   p_document_id uuid,
   p_label text
@@ -553,7 +545,6 @@ $function$;
 REVOKE ALL ON FUNCTION public.document_home_meeting(uuid, date, text[], date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.document_home_meeting(uuid, date, text[], date) TO archive_reader;
 
--- Set-based batch form of document_home_meeting for archive_search.
 CREATE OR REPLACE FUNCTION public.document_home_meetings(
   p_document_ids uuid[],
   p_document_dates date[],
@@ -860,15 +851,6 @@ $function$;
 REVOKE ALL ON FUNCTION public.public_search_page_groups(tsquery, uuid[], integer[], real[], date[], integer[], integer, integer, integer, integer, text[], date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.public_search_page_groups(tsquery, uuid[], integer[], real[], date[], integer[], integer, integer, integer, integer, text[], date) TO archive_reader;
 
--- Words-only full-text search across public council documents:
---   * matching_documents and matching_jurisdictions count from documents.doc_tsv @@ p_tsquery
---     (or document_pages.content_tsv for phrase queries, since doc_tsv is positionless).
---   * Candidate selection takes the newest matching documents by meeting_date without
---     reading doc_tsv TOAST blobs; page ranking uses document_pages.content_tsv.
---   * doc_stats and matching_page_count/matching_pages compute only for returned-page
---     documents via document_pages_doc_page_unique.
---   * facet-only minutes queries drop the 1209:349-351 category priority so primary and
---     attachment minutes order by recorded sitting date DESC (matching sort='date').
 BEGIN;
 
 DROP FUNCTION IF EXISTS public.archive_search(text, integer, integer, date, text, text[], text, text[], text);
@@ -950,9 +932,6 @@ BEGIN
 
   IF p_tsquery IS NOT NULL AND length(p_tsquery) > 0 THEN
     v_tsquery := to_tsquery('english', p_tsquery);
-    -- documents.doc_tsv is positionless, so strip phrase operators (<-> / <N>) to &
-    -- for the document-level prefilter; document_pages.content_tsv enforces exact
-    -- phrase adjacency and same-page co-occurrence below.
     v_pre_tsquery := regexp_replace(v_tsquery::text, '<(?:-|[0-9]+)>', '&', 'g')::tsquery;
   END IF;
 
@@ -1046,7 +1025,6 @@ BEGIN
       INTO v_matched_ids
       USING v_servable, v_pre_tsquery;
   ELSE
-    -- Dynamic EXECUTE avoids PL/pgSQL switching to a generic seq-scan plan on query #6+.
     PERFORM set_config('enable_seqscan', 'off', true);
     PERFORM set_config('work_mem', '32MB', true);
     EXECUTE 'SELECT COALESCE(array_agg(d.id), ARRAY[]::uuid[]) FROM public.documents d WHERE d.doc_tsv @@ $1'
@@ -1442,11 +1420,6 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Above the broad threshold (5,000+ matching docs), force per-document
-  -- index scans via document_pages_doc_page_unique so correlated multi-word
-  -- queries (e.g. "accessory dwelling units") do not trigger corpus-wide GIN
-  -- heap scans. Below it, scan idx_document_pages_tsv once and reuse
-  -- keyword_pages_ranked for shown_page_stats.
   IF cardinality(v_matched_ids) >= c_broad_threshold THEN
     v_candidate_limit := LEAST(
       c_dense_documents,
@@ -1658,8 +1631,6 @@ GRANT EXECUTE ON FUNCTION public.archive_search(text, integer, integer, date, te
 
 COMMIT;
 
--- Single-tenant public archive catalog with recorded-sitting
--- freshness for minutes categories (oldest_meeting_date, newest_meeting_date).
 CREATE OR REPLACE FUNCTION public.archive_catalog(
   p_allowed_categories text[]
 ) RETURNS TABLE(

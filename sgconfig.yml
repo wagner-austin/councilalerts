@@ -1,1 +1,8 @@
 ruleDirs: [rules]
+languageGlobs:
+  bash: [pcwork, pcsession, pcpick, setup, gate, card, compare, run, live, gradlew, Dockerfile, "*.toml", "*.conf", "*.properties", .gitignore, .gitattributes]
+  python: [Makefile, "*.mk", "*.service", "*.pa", "*.pa.example", "*.inc", "*.pro", .env.example, .dockerignore]
+  haskell: ["*.sql", "*.lean"]
+  html: ["*.xml"]
+  typescript: ["*.jsonc", "*.hujson", "*.gradle"]
+  cpp: ["*.c", "*.h"]

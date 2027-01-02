@@ -19,9 +19,6 @@ BEGIN
   VALUES (v_tenant, 'irvine', 'council', 'Irvine City Council', 'city_council', 'granicus')
   RETURNING id INTO v_body_id;
 
-  -- Broad branch (>= 5,000 doc_tsv matches):
-  -- 65 newest meetings x 6 same-page matching docs = 390 docs,
-  -- plus 20 cross-page-only docs on the newest 10 meetings (must be excluded).
   FOR m IN 1..65 LOOP
     v_dt := DATE '2026-12-20' - (m - 1);
     INSERT INTO mtg_meetings (body_id, date, meeting_type, name, agenda_status, is_primary)
@@ -60,14 +57,12 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- 4,700 older cross-page docs push doc_tsv matches to 5,110 >= c_broad_threshold (5,000).
   INSERT INTO documents (id, tenant_id, title, source, page_count, format, category, content_hash, meeting_date, doc_tsv)
   SELECT gen_random_uuid(), v_tenant, 'OldCross-' || g, 'https://example.com/old/' || g, 1, 'pdf',
          'irvine.council.attachment', md5('old-' || g), DATE '2020-01-02',
          strip(to_tsvector('english', 'rent') || to_tsvector('english', 'control'))
     FROM generate_series(1, 4700) g;
 
-  -- Narrow branch (< 5,000): 2 meetings x 5 same-page docs + 1 non-adjacent + 1 cross-page.
   FOR m IN 1..2 LOOP
     v_dt := DATE '2026-06-01' - (m - 1);
     INSERT INTO mtg_meetings (body_id, date, meeting_type, name, agenda_status, is_primary)
@@ -88,7 +83,6 @@ BEGIN
     END LOOP;
   END LOOP;
 
-  -- Same-page non-adjacent doc: matches 'zoning' & 'umbrella' but NOT 'zoning' <-> 'umbrella'.
   v_doc_id := gen_random_uuid();
   INSERT INTO documents (id, tenant_id, title, source, page_count, format, category, content_hash, meeting_date, doc_tsv)
   VALUES (v_doc_id, v_tenant, 'NarrowNonAdjacent', 'https://example.com/nna', 1, 'pdf',
@@ -97,7 +91,6 @@ BEGIN
   INSERT INTO document_pages (id, document_id, tenant_id, page_number, content)
   VALUES (gen_random_uuid(), v_doc_id, v_tenant, 1, 'umbrella policy for zoning');
 
-  -- Cross-page doc: must be excluded from both hits and matching_documents.
   v_doc_id := gen_random_uuid();
   INSERT INTO documents (id, tenant_id, title, source, page_count, format, category, content_hash, meeting_date, doc_tsv)
   VALUES (v_doc_id, v_tenant, 'NarrowCrossPage', 'https://example.com/ncp', 2, 'pdf',
@@ -123,7 +116,6 @@ DECLARE
   v_min_gmc bigint; v_max_gmc bigint; v_cp_hits int;
   v_has_next bool;
 BEGIN
-  -- 1. Broad multi-word branch (>= 5,000): pages 1, 2, 3, and last (page 4) at limit=20.
   FOR v_off IN SELECT unnest(ARRAY[0, 20, 40, 60]) LOOP
     SELECT array_agg(DISTINCT home_meeting_id),
            max(meeting_date), min(meeting_date),
@@ -161,7 +153,6 @@ BEGIN
     RAISE EXCEPTION 'BROAD missing meetings: expected 65, saw %', cardinality(v_seen_mtgs);
   END IF;
 
-  -- 2. Broad quoted phrase branch (<->): same 65 meetings x 6 docs.
   SELECT max(total_groups), max(total_count), max(matching_documents), bool_or(matching_documents_capped)
     INTO v_tg, v_tc, v_md, v_capped
     FROM archive_search('''rent'' <-> ''control''', 20, 0, NULL, NULL, NULL, NULL, v_cats, 'date');
@@ -169,7 +160,6 @@ BEGIN
     RAISE EXCEPTION 'BROAD phrase mismatch: tg=% tc=% md=% capped=%', v_tg, v_tc, v_md, v_capped;
   END IF;
 
-  -- 3. Narrow multi-word branch (< 5,000): 2 meetings x 5 docs + 1 non-adjacent loose doc = 11 docs, 3 groups; cross-page excluded.
   SELECT max(total_groups), max(total_count), max(matching_documents), bool_or(matching_documents_capped),
          count(*) FILTER (WHERE title LIKE '%CrossPage%')
     INTO v_tg, v_tc, v_md, v_capped, v_cp_hits
@@ -178,7 +168,6 @@ BEGIN
     RAISE EXCEPTION 'NARROW multi-word mismatch: tg=% tc=% md=% capped=% cp=%', v_tg, v_tc, v_md, v_capped, v_cp_hits;
   END IF;
 
-  -- 4. Narrow quoted phrase branch (<->): excludes both cross-page AND non-adjacent -> 2 meetings x 5 docs = 10 docs.
   SELECT max(total_groups), max(total_count), max(matching_documents), bool_or(matching_documents_capped)
     INTO v_tg, v_tc, v_md, v_capped
     FROM archive_search('''zoning'' <-> ''umbrella''', 20, 0, NULL, NULL, NULL, NULL, v_cats, 'date');
@@ -186,38 +175,30 @@ BEGIN
     RAISE EXCEPTION 'NARROW phrase mismatch: tg=% tc=% md=% capped=%', v_tg, v_tc, v_md, v_capped;
   END IF;
 
-  -- 5. Deep-link placement: exact seconds for first/middle/last line without snippet mark,
-  --    excerpt not in page (falls back to first mark), untimestamped page (NULL), and present path with mark.
   DECLARE
     v_page text := E'[04:12:38 - 04:16:08]\n\n[04:12:38] First line alpha.\n[04:14:00] Middle line beta gamma.\n[04:15:41] Melinda Liu has staff capable of drafting.';
     v_sec int;
   BEGIN
-    -- First line, no mark in snippet: pos 23 of 29 between 15158 and 15240 -> 15223.
     v_sec := public._compute_deep_link_seconds(v_page, 'First line <<alpha>>.');
     IF v_sec IS DISTINCT FROM 15223 THEN
       RAISE EXCEPTION 'DEEP_LINK first-line expected 15223, got %', v_sec;
     END IF;
-    -- Middle line, no mark in snippet: pos 24 of 35 between 15240 and 15341 -> 15309.
     v_sec := public._compute_deep_link_seconds(v_page, 'Middle line <<beta>> gamma.');
     IF v_sec IS DISTINCT FROM 15309 THEN
       RAISE EXCEPTION 'DEEP_LINK middle-line expected 15309, got %', v_sec;
     END IF;
-    -- Last line, no mark in snippet: no next mark on page -> 15341 (04:15:41).
     v_sec := public._compute_deep_link_seconds(v_page, '<<Melinda>> <<Liu>> has <<staff>> capable of <<drafting>>.');
     IF v_sec IS DISTINCT FROM 15341 THEN
       RAISE EXCEPTION 'DEEP_LINK last-line expected 15341, got %', v_sec;
     END IF;
-    -- Excerpt not found in page: falls back to first page mark -> 15158 (04:12:38).
     v_sec := public._compute_deep_link_seconds(v_page, 'nonexistent <<phrase>>');
     IF v_sec IS DISTINCT FROM 15158 THEN
       RAISE EXCEPTION 'DEEP_LINK missing-excerpt expected 15158, got %', v_sec;
     END IF;
-    -- Untimestamped page -> NULL.
     v_sec := public._compute_deep_link_seconds('Agenda item with no timestamps.', 'Agenda <<item>>');
     IF v_sec IS NOT NULL THEN
       RAISE EXCEPTION 'DEEP_LINK untimestamped expected NULL, got %', v_sec;
     END IF;
-    -- Present path with mark in snippet: pos 24 of 35 between 15240 and 15341 -> 15309.
     v_sec := public._compute_deep_link_seconds(v_page, E'Middle line <<beta>> gamma.\n[04:15:41] Melinda');
     IF v_sec IS DISTINCT FROM 15309 THEN
       RAISE EXCEPTION 'DEEP_LINK snippet-with-mark expected 15309, got %', v_sec;

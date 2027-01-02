@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const START = "<!-- app asset versions -->";
-const END = "<!-- end app asset versions -->";
+const START = '<script type="importmap">';
+const END = "</script>";
 
 export const APP_ASSET_PREFIX = "/app/";
 
@@ -17,12 +17,12 @@ export function versionedAppHtml(directory: string): string {
   }
   const html = readFileSync(join(directory, "index.html"), "utf8").replaceAll("\r\n", "\n");
   const start = html.indexOf(START);
-  const end = html.indexOf(END);
-  if (start < 0 || end < start || html.indexOf(START, start + START.length) !== -1) {
+  const end = start < 0 ? -1 : html.indexOf(END, start + START.length);
+  if (start < 0 || end < 0 || html.indexOf(START, start + START.length) !== -1) {
     throw new Error("APP_ASSET_MARKERS: expected one ordered version block in index.html");
   }
   const imports = Object.fromEntries([...versions].filter(([name]) => name.endsWith(".js")));
-  const block = `${START}\n    <script type="importmap">${JSON.stringify({ imports }, null, 2)}</script>\n    ${END}`;
+  const block = `${START}${JSON.stringify({ imports }, null, 2)}${END}`;
   const withMap = html.slice(0, start) + block + html.slice(end + END.length);
   return withMap.replace(
     /(href|src)="(\/app\/[^"?]+\.(?:css|js))(?:\?[^"\s]*)?"/gu,

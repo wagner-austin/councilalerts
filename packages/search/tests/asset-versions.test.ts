@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { versionedAppHtml } from "../src/asset-versions.js";
 
 const directories: string[] = [];
-const PAGE = '<link href="/app/portal.css">\n<!-- app asset versions -->\n<!-- end app asset versions -->\n<script type="module" src="/app/main.js"></script>\n';
+const PAGE = '<link href="/app/portal.css">\n<script type="importmap"></script>\n<script type="module" src="/app/main.js"></script>\n';
 
 function directory(html: string = PAGE): string {
   const root = mkdtempSync(join(tmpdir(), "app-versions-"));
@@ -65,9 +65,9 @@ describe("app asset versions", () => {
 
   it.each([
     "<html></html>",
-    "<!-- app asset versions -->",
-    "<!-- end app asset versions --><!-- app asset versions -->",
-    PAGE + "<!-- app asset versions -->",
+    '<script type="importmap">',
+    '</script><script type="importmap">',
+    PAGE + '<script type="importmap">',
   ])("refuses malformed version blocks without changing the file: %s", (html) => {
     const root = directory(html);
     expect(() => versionedAppHtml(root)).toThrow("APP_ASSET_MARKERS");
