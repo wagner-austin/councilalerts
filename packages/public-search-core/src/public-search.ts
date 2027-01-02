@@ -92,10 +92,8 @@ async function searchWithinDeadline<Pool>(
     _emitSearchLatencyLog(hooks, {
       latencyMs,
       sqlMs: 0,
-      query: params.query,
       resultCount: 0,
       returned: 0,
-      relaxedFacets: [],
     });
     return {
       response: encodePublicSearchResponse(
@@ -152,10 +150,8 @@ async function searchWithinDeadline<Pool>(
   _emitSearchLatencyLog(hooks, {
     latencyMs,
     sqlMs,
-    query: params.query,
     resultCount: winner.total,
     returned: winner.rows.length,
-    relaxedFacets: relaxed ? facets.facetedTokens : [],
   });
 
   return {

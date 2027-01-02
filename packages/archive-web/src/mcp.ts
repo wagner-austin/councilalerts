@@ -6,7 +6,6 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
   DEFAULT_PAGE_LIMIT,
-  DEFAULT_SEARCH_LIMIT,
   MAX_PAGE_LIMIT,
   MAX_SEARCH_LIMIT,
   PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS,
@@ -50,6 +49,8 @@ const ARCHIVE_MCP_SERVER_INFO = Object.freeze({
 const DEFAULT_MCP_MAX_REQUEST_BYTES = 16_384;
 
 const DEFAULT_MCP_MAX_RESPONSE_BYTES = 120_000;
+
+const DEFAULT_MCP_SEARCH_LIMIT = 10;
 
 export interface ArchiveMcpOptions {
   readonly statementTimeoutMs?: number;
@@ -98,9 +99,9 @@ const SEARCH_INPUT_SCHEMA = z
       .int()
       .min(1)
       .max(MAX_SEARCH_LIMIT)
-      .default(DEFAULT_SEARCH_LIMIT)
+      .default(DEFAULT_MCP_SEARCH_LIMIT)
       .describe(
-        `Most meeting groups per page (default ${String(DEFAULT_SEARCH_LIMIT)}, at most ${String(MAX_SEARCH_LIMIT)}).`,
+        `Most meeting groups per page (default ${String(DEFAULT_MCP_SEARCH_LIMIT)}, at most ${String(MAX_SEARCH_LIMIT)}).`,
       ),
   })
   .strict();

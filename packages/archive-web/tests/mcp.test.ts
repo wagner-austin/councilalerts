@@ -224,7 +224,8 @@ function readToolResult(result: unknown): { readonly isError: boolean; readonly 
 
 describe("archive-web authless read-only /public/mcp endpoint", () => {
   it("lists read-only tools and matches the REST API on catalog, search, and document pages (A1)", async () => {
-    const { origin, executedSql } = await bootTestServer();
+    const secretQuery = "SENTINEL_SUCCESS_QUERY_12345";
+    const { origin, logs, executedSql } = await bootTestServer();
     const client = new Client({ name: "archive-mcp-test", version: "1.0.0" });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${origin}${ARCHIVE_MCP_PATH}`)));
     try {
@@ -234,6 +235,9 @@ describe("archive-web authless read-only /public/mcp endpoint", () => {
         "read_document_pages",
         "list_council_catalog",
       ]);
+      const searchTool = listed.tools.find((tool) => tool.name === "search_council_records");
+      const limitProp = searchTool?.inputSchema.properties?.["limit"];
+      expect(limitProp).toMatchObject({ default: 10 });
       for (const tool of listed.tools) {
         expect(tool.title).toBe(tool.annotations?.title);
         expect(tool.annotations?.readOnlyHint).toBe(true);
@@ -242,6 +246,19 @@ describe("archive-web authless read-only /public/mcp endpoint", () => {
         expect(tool.annotations?.openWorldHint).toBe(false);
         expect(tool.inputSchema.additionalProperties).toBe(false);
       }
+
+      const defaultSearch = readToolResult(
+        await client.callTool({
+          name: "search_council_records",
+          arguments: { q: `${secretQuery} video` },
+        }),
+      );
+      expect(defaultSearch.isError).toBe(false);
+      expect(JSON.parse(defaultSearch.text)).toMatchObject({ limit: 10 });
+      expect(logs.length).toBeGreaterThan(0);
+      expect(JSON.stringify(logs)).not.toContain(secretQuery);
+    expect(JSON.stringify(logs)).not.toContain("video");
+      expect(JSON.stringify(logs)).not.toContain("video");
 
       const restCatalog = await sendRawHttp(`${origin}/public/catalog`, "GET");
       const mcpCatalog = readToolResult(
@@ -305,6 +322,9 @@ describe("archive-web authless read-only /public/mcp endpoint", () => {
       },
       (text, values) => {
         const argText = JSON.stringify(values ?? []);
+        if (text.includes("archive_search(") && values?.[4] !== null && argText.includes("widen-mcp")) {
+          return Promise.resolve({ rows: [] });
+        }
         if (text.includes("archive_search(") && argText.includes("trigger-timeout")) {
           return Promise.reject(
             Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" }),
@@ -376,7 +396,7 @@ describe("archive-web authless read-only /public/mcp endpoint", () => {
       expect(missingDoc.text).toBe("document not found");
 
       const oversizedAnswer = readToolResult(
-        await client.callTool({ name: "search_council_records", arguments: { q: "budget" } }),
+        await client.callTool({ name: "search_council_records", arguments: { q: `widen-mcp video ${secretQuery}` } }),
       );
       expect(oversizedAnswer.isError).toBe(true);
       expect(oversizedAnswer.text).toContain("response exceeds maximum allowed size (80 bytes)");
@@ -418,6 +438,7 @@ describe("archive-web authless read-only /public/mcp endpoint", () => {
     }
 
     expect(JSON.stringify(logs)).not.toContain(secretQuery);
+    expect(JSON.stringify(logs)).not.toContain("video");
 
     const { pool } = makeFixturePool();
     const reads = createArchiveReads(() => pool, () => undefined);

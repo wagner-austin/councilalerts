@@ -193,18 +193,20 @@ describe("handlePublicSearch", () => {
     expect(parsed["event"]).toBe("public_search");
     expect(parsed["result_count"]).toBe(0);
     expect(parsed["sql_ms"]).toBe(0);
+    expect(parsed).not.toHaveProperty("query");
   });
 
-  it("emits the slow_public_search log line when latency exceeds the 500ms threshold", async () => {
+  it("emits slow_public_search above 500ms without logging query text", async () => {
     vi.useFakeTimers();
     try {
+      const sentinel = "SENTINEL_SLOW_QUERY_TERM";
       const { hooks, logLines } = buildFakeHooks({
         onSearch: () => {
           vi.advanceTimersByTime(600);
         },
       });
       const params: PublicSearchParams = {
-        query: "slow-test",
+        query: sentinel,
         offset: 0,
         limit: 20,
         meetingDateOverride: undefined,
@@ -221,8 +223,10 @@ describe("handlePublicSearch", () => {
       expect(logLines).toHaveLength(2);
       const events: string[] = [];
       for (const line of logLines) {
+        expect(line).not.toContain(sentinel);
         const parsed: unknown = JSON.parse(line);
         if (!isRecord(parsed)) throw new Error("expected object");
+        expect(parsed).not.toHaveProperty("query");
         const evt = parsed["event"];
         if (typeof evt !== "string") throw new Error("event must be string");
         events.push(evt);
@@ -233,10 +237,11 @@ describe("handlePublicSearch", () => {
     }
   });
 
-  it("emits sql_ms on the structured log line for the real-query happy path", async () => {
+  it("emits sql_ms on the structured log line without logging query text", async () => {
+    const sentinel = "SENTINEL_HAPPY_QUERY_TERM";
     const { hooks, logLines } = buildFakeHooks();
     const params: PublicSearchParams = {
-      query: "budget",
+      query: sentinel,
       offset: 0,
       limit: 20,
       meetingDateOverride: undefined,
@@ -249,9 +254,11 @@ describe("handlePublicSearch", () => {
     await handlePublicSearch(hooks, productionDeadline(), params);
 
     expect(logLines).toHaveLength(1);
+    expect(logLines[0]).not.toContain(sentinel);
     const parsed: unknown = JSON.parse(logLines[0] ?? "{}");
     if (!isRecord(parsed)) throw new Error("expected object");
     expect(parsed["event"]).toBe("public_search");
+    expect(parsed).not.toHaveProperty("query");
 
     if (typeof parsed["sql_ms"] !== "number") {
       throw new Error("sql_ms missing or non-numeric");

@@ -212,32 +212,39 @@ describe("handlePublicSearch — widen-on-zero", () => {
     }
   });
 
-  it("logs the relaxed facets so empty facets are findable in the log", async () => {
+  it("omits relaxed facet words from the search log when widening", async () => {
     const { hooks, logLines } = buildFakeHooks({
       searchResponder: zeroWhenFaceted,
     });
 
-    await handlePublicSearch(hooks, productionDeadline(), searchParams({ query: "video" }));
+    await handlePublicSearch(hooks, productionDeadline(), searchParams({ query: "video SENTINEL_WIDEN_TERM" }));
 
+    const allLogs = JSON.stringify(logLines);
+    expect(allLogs).not.toContain("video");
+    expect(allLogs).not.toContain("SENTINEL_WIDEN_TERM");
+    expect(allLogs).not.toContain("relaxed_facets");
     const line = logLines
       .map((l): unknown => JSON.parse(l))
       .filter(isRecord)
       .find((l) => l.event === "public_search");
     if (line === undefined) throw new Error("no public_search log line emitted");
-    expect(line.relaxed_facets).toStrictEqual(["video"]);
     expect(line.result_count).toBe(7);
   });
 
-  it("logs an empty relaxed-facet list on an ordinary search", async () => {
+  it("omits search words from the log on an ordinary search", async () => {
     const { hooks, logLines } = buildFakeHooks({ searchTotal: 2 });
 
     await handlePublicSearch(hooks, productionDeadline(), searchParams({ query: "sober living" }));
 
+    const allLogs = JSON.stringify(logLines);
+    expect(allLogs).not.toContain("sober");
+    expect(allLogs).not.toContain("living");
+    expect(allLogs).not.toContain("relaxed_facets");
     const line = logLines
       .map((l): unknown => JSON.parse(l))
       .filter(isRecord)
       .find((l) => l.event === "public_search");
     if (line === undefined) throw new Error("no public_search log line emitted");
-    expect(line.relaxed_facets).toStrictEqual([]);
+    expect(line.result_count).toBe(2);
   });
 });
