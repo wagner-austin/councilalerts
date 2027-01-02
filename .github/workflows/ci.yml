@@ -27,6 +27,8 @@ jobs:
           --health-retries=10
     steps:
       - uses: actions/checkout@v7
+      - name: No new helper programs
+        run: pipx run pre-commit run --all-files --color never
       - uses: actions/setup-node@v7
         with:
           node-version: "24"

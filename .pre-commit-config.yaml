@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: new-helper-program
+        name: No new program in scripts/, tools/ or bin/
+        language: fail
+        entry: "Use an installed command. If none fits, say so on the Issue; only after a second reader's yes is the file added to the list in .pre-commit-config.yaml."
+        files: '(^|/)(scripts|tools|bin)/.*\.(sh|bash|zsh|fish|bats|ps1|py|[cm]?[jt]s|[jt]sx|pl|rb|lua|awk|jq|php|go|java|kts?)$'
+        exclude: '^scripts/load-archive\.sh$'
+      - id: script-without-ending
+        name: No new script without an ending
+        language: pygrep
+        entry: '\A#!'
+        args: [--multiline]
+        files: '(^|/)[^/.]+$'
