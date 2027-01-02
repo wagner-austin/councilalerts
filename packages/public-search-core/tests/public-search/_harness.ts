@@ -35,12 +35,6 @@ export function productionDeadline(): PublicSearchDeadline {
   return startPublicSearchDeadline(PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS);
 }
 
-export async function sleep(ms: number): Promise<void> {
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
 export function makeSearchHit(overrides?: Partial<PublicSearchMatch>): PublicSearchMatch {
   return {
     title: "City Budget",
@@ -128,7 +122,7 @@ export function buildFakeHooks(options?: {
   readonly documentsById?: ReadonlyMap<string, Document>;
 
   readonly redirect?: DocumentRedirect;
-  readonly searchSleepMs?: number;
+  readonly onSearch?: () => void | Promise<void>;
 
   readonly links?: readonly DocumentCategoryLink[];
 
@@ -198,7 +192,7 @@ export function buildFakeHooks(options?: {
         sort,
       };
       calls.push(call);
-      await sleep(options?.searchSleepMs ?? 0);
+      await options?.onSearch?.();
       const responder = options?.searchResponder;
       if (responder !== undefined) {
         const answer = responder(call);

@@ -21,17 +21,17 @@ export function startPublicSearchDeadline(budgetMs: number): PublicSearchDeadlin
     },
     statementTimeoutMs: (): number => Math.max(1, leftMs()),
     within: async <T>(op: Promise<T>): Promise<T> => {
-      const signal = AbortSignal.timeout(Math.max(0, leftMs()));
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const alarm = new Promise<never>((_resolve, reject) => {
-        signal.addEventListener(
-          "abort",
-          () => {
-            reject(new PublicSearchTimeoutError(budgetMs));
-          },
-          { once: true },
-        );
+        timer = setTimeout(() => {
+          reject(new PublicSearchTimeoutError(budgetMs));
+        }, Math.max(0, leftMs()));
       });
-      return Promise.race([op, alarm]);
+      try {
+        return await Promise.race([op, alarm]);
+      } finally {
+        clearTimeout(timer);
+      }
     },
   };
 }
