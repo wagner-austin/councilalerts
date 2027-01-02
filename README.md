@@ -44,6 +44,18 @@ To roll back after a swap, stop the API and run:
 BEGIN; ALTER DATABASE archive RENAME TO archive_bad; ALTER DATABASE archive_old RENAME TO archive; COMMIT;
 ```
 
+### Load a single transcript
+
+```bash
+make load-transcript MEETING_ID=12345 SOURCE_URL=https://example.org/watch?v=id TRANSCRIPT_JSON=transcript.json SILENCE_TSV=silences.tsv CORRECTIONS_TSV=corrections.tsv DRY_RUN=1
+```
+
+This stages a Whisper JSON transcript, optional silence intervals (`start_sec<TAB>end_sec`), and optional per-meeting exact-place corrections (`time_sec<TAB>heard_text<TAB>right_text<TAB>minutes_ref`) into PostgreSQL via `schema/load_transcript.sql`, replaces each correction only at its exact timestamp (failing if absent), builds ~3,200-character timestamped pages (`[HH:MM:SS - HH:MM:SS]`), refuses duplicate loads for the same meeting or date, and commits or rolls back (`DRY_RUN=1`) in one transaction. To undo a transcript written by this loader (restoring the previous `video_url` automatically and refusing transcripts not written by this loader):
+
+```bash
+make undo-transcript MEETING_ID=12345
+```
+
 ## Count a result
 
 Run `npm run check` from the root. The build and tests must pass. For a search change, include a query and its expected results. Open a pull request with the check result and the behaviour you verified. CI also tests archive paging against PostgreSQL 16.
