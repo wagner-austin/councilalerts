@@ -176,7 +176,7 @@ function createArchiveMcpServer<Pool>(
     {
       title: "Search Council Records",
       description:
-        "Search Orange County city council agendas, minutes, staff reports, transcripts, and attachments (2020-2026). Transcripts are automatic and can have mistakes, especially in names; check the recording before quoting.",
+        "Search Orange County city council agendas, minutes, staff reports, transcripts, and attachments (2020-2026). Transcripts are automatic and can have mistakes, especially in names; the linked recording is the original.",
       inputSchema: SEARCH_INPUT_SCHEMA,
       annotations: { title: "Search Council Records", ...READ_ONLY_ANNOTATIONS },
     },
