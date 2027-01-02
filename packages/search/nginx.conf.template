@@ -4,6 +4,16 @@ access_log off;
 
 limit_req_zone $binary_remote_addr zone=mcp_limit:10m rate=2r/s;
 
+map "${SITE_ORIGIN}" $valid_site_origin {
+    "~^https?://[^/\s\"'<>]+$" "${SITE_ORIGIN}";
+    default "";
+}
+
+map "${REDIRECT_HOSTS}" $valid_redirect_hosts {
+    "~^[A-Za-z0-9.*_ -]+$" "ok";
+    default "";
+}
+
 server {
     listen 80;
     server_name _;
@@ -13,6 +23,9 @@ server {
 
     absolute_redirect off;
 
+    if ($valid_site_origin = "") { return 500; }
+    if ($valid_redirect_hosts = "") { return 500; }
+
     location = /healthz {
         access_log off;
         add_header Content-Type text/plain always;
@@ -21,7 +34,24 @@ server {
 
     location = / {
         add_header Cache-Control "no-cache" always;
+        sub_filter "__SITE_ORIGIN__" "$valid_site_origin";
+        sub_filter_once off;
+        sub_filter_last_modified on;
         try_files /index.html =404;
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-cache" always;
+        sub_filter "__SITE_ORIGIN__" "$valid_site_origin";
+        sub_filter_once off;
+        sub_filter_last_modified on;
+    }
+
+    location = /llms.txt {
+        sub_filter "__SITE_ORIGIN__" "$valid_site_origin";
+        sub_filter_once off;
+        sub_filter_last_modified on;
+        sub_filter_types text/plain;
     }
 
     location = /ai {
@@ -75,7 +105,16 @@ server {
     }
 
     location = /api/docs {
+        sub_filter "__SITE_ORIGIN__" "$valid_site_origin";
+        sub_filter_once off;
+        sub_filter_last_modified on;
         try_files /api-docs.html =404;
+    }
+
+    location = /api-docs.html {
+        sub_filter "__SITE_ORIGIN__" "$valid_site_origin";
+        sub_filter_once off;
+        sub_filter_last_modified on;
     }
 
     location /api/ {
@@ -88,4 +127,12 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
+}
+
+server {
+    listen 80;
+    server_name ${REDIRECT_HOSTS};
+    if ($valid_site_origin = "") { return 500; }
+    if ($valid_redirect_hosts = "") { return 500; }
+    return 301 $valid_site_origin$request_uri;
 }

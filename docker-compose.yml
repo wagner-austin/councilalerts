@@ -67,7 +67,7 @@ services:
     image: councilalerts-archive-site:latest
     environment:
       SITE_ORIGIN: ${SITE_ORIGIN:-http://localhost:8080}
-      REDIRECT_HOSTS: ${REDIRECT_HOSTS:-}
+      REDIRECT_HOSTS: ${REDIRECT_HOSTS:-invalid.invalid}
     ports:
       - "${SEARCH_BIND:-127.0.0.1}:${SEARCH_PORT:-8080}:80"
     depends_on:

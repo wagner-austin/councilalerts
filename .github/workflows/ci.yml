@@ -47,3 +47,22 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/init.sql
           psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/archive_search.sql
           psql -h 127.0.0.1 -U postgres -d archive_test -v ON_ERROR_STOP=1 -f schema/tests/archive_search_paging.sql
+      - name: Verify search nginx container
+        run: |
+          docker build -t councilalerts-search-test packages/search
+          docker run -d --rm --name search-ok -p 18080:80 -e SITE_ORIGIN=https://archive.example.com -e REDIRECT_HOSTS="old.example.com *.legacy.example.com" councilalerts-search-test
+          docker run -d --rm --name search-bad -p 18081:80 -e SITE_ORIGIN=https://example.com/sub councilalerts-search-test
+          test "$(curl -s -o /dev/null -w '%{http_code}' --retry 15 --retry-delay 1 --retry-all-errors http://127.0.0.1:18080/healthz)" = "204"
+          curl -fsS http://127.0.0.1:18080/ | grep -Fq 'https://archive.example.com'
+          ! curl -fsS http://127.0.0.1:18080/ | grep -Fq '__SITE_ORIGIN__'
+          curl -fsSI http://127.0.0.1:18080/ | grep -iq '^last-modified:'
+          curl -fsS http://127.0.0.1:18080/api/docs | grep -Fq 'https://archive.example.com'
+          ! curl -fsS http://127.0.0.1:18080/api/docs | grep -Fq '__SITE_ORIGIN__'
+          curl -fsS http://127.0.0.1:18080/llms.txt | grep -Fq 'https://archive.example.com'
+          ! curl -fsS http://127.0.0.1:18080/llms.txt | grep -Fq '__SITE_ORIGIN__'
+          test "$(curl -s -o /dev/null -w '%{http_code}:%{redirect_url}' -H 'Host: old.example.com' 'http://127.0.0.1:18080/doc?q=1')" = "301:https://archive.example.com/doc?q=1"
+          test "$(curl -s -o /dev/null -w '%{http_code}:%{redirect_url}' -H 'Host: sub.legacy.example.com' 'http://127.0.0.1:18080/x')" = "301:https://archive.example.com/x"
+          test "$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 1 --retry-all-errors http://127.0.0.1:18081/healthz)" = "500"
+      - name: Clean up search nginx containers
+        if: always()
+        run: docker rm -f search-ok search-bad 2>/dev/null || true
