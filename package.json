@@ -19,6 +19,7 @@
     "check": "npm run build && npm test"
   },
   "devDependencies": {
+    "@ast-grep/cli": "0.51.5",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "jsdom": "31.3.0",

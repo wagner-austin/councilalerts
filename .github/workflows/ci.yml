@@ -33,11 +33,12 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - run: npm ci --ignore-scripts
       - name: No comments in code
         run: |
-          npx --yes --package @ast-grep/cli@latest -c 'ast-grep --version && ast-grep scan --no-ignore hidden --no-ignore vcs --no-ignore dot --no-ignore exclude --no-ignore global --no-ignore parent'
+          npx --no-install ast-grep --version
+          git ls-files -z | xargs -0 npx --no-install ast-grep scan --no-ignore hidden --no-ignore vcs --no-ignore dot --no-ignore exclude --no-ignore global --no-ignore parent --
           ! git grep -n 'ast-grep-[i]gnore'
-      - run: npm ci --ignore-scripts
       - run: npm run check
       - name: Verify archive_search SQL in PostgreSQL 16
         env:
