@@ -107,7 +107,7 @@ function resultCardHtml(r, meeting, i) {
         filedUnderLine(r.alsoFiledUnder) +
         "</div>" +
         '<div class="result-actions">' +
-        sourceButton(r.source, r.deepLinkSeconds, r.firstPageTimestamp) +
+        sourceButton(r.source, r.deepLinkSeconds) +
         agendaButton(ownAgenda) +
         readDocumentLink(r.documentId, r.pageNumber) +
         "</div>" +

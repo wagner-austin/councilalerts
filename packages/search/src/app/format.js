@@ -34,11 +34,11 @@ export function parseHmsSeconds(text) {
 
 const DEEP_LINK_LEAD_SECONDS = 4;
 
-function computeDeepLinkSeconds(deepLinkSeconds, firstPageTimestamp) {
+function computeDeepLinkSeconds(deepLinkSeconds) {
     if (typeof deepLinkSeconds === "number") {
         return Math.max(0, deepLinkSeconds - DEEP_LINK_LEAD_SECONDS);
     }
-    return parseHmsSeconds(firstPageTimestamp);
+    return null;
 }
 
 export function isYouTubeUrl(url) {
@@ -51,8 +51,8 @@ export function youTubeUrlAt(url, seconds) {
     return url + sep + "t=" + String(seconds) + "s";
 }
 
-export function timestampedUrl(url, deepLinkSeconds, firstPageTimestamp) {
-    return youTubeUrlAt(url, computeDeepLinkSeconds(deepLinkSeconds, firstPageTimestamp));
+export function timestampedUrl(url, deepLinkSeconds) {
+    return youTubeUrlAt(url, computeDeepLinkSeconds(deepLinkSeconds));
 }
 
 export function formatDate(iso) {
