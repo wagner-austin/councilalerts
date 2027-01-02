@@ -4,14 +4,25 @@ severity: error
 message: No fixed sleep in shell; wait for a real signal, inotifywait, or curl --retry instead (sleep infinity is allowed for keep-alive stubs).
 rule:
   kind: command
-  all:
-    - has:
-        field: name
-        regex: "(?:^|/)sleep$"
-    - not:
-        has:
-          field: argument
-          regex: "^infinity$"
+  any:
+    - all:
+        - has:
+            field: name
+            regex: "(?:^|/)sleep$"
+        - not:
+            has:
+              kind: word
+              regex: "^infinity$"
+    - all:
+        - any:
+            - regex: "^command(?:\\s+-p)*(?:\\s+--)?\\s+(?:\\S*/)?sleep\\s+"
+            - regex: "^timeout(?:\\s+(?:--?[A-Za-z0-9-]+(?:=\\S+)?|-[sk]\\s+\\S+))*\\s+(?:[0-9]+(?:\\.[0-9]+)?[smhd]?|\\$\\S+|\"\\$\\S+\")\\s+(?:\\S*/)?sleep\\s+"
+            - regex: "^exec(?:\\s+(?:-[cl]|-a\\s+\\S+))*(?:\\s+--)?\\s+(?:\\S*/)?sleep\\s+"
+            - regex: "^env(?:\\s+(?:-[i0v]|-[uC]\\s+\\S+|--[a-z-]+(?:=\\S+)?|[A-Za-z_][A-Za-z0-9_]*=\\S*))*(?:\\s+--)?\\s+(?:\\S*/)?sleep\\s+"
+            - regex: "^nice(?:\\s+(?:-n\\s+[+-]?[0-9]+|-[0-9]+|--adjustment=[+-]?[0-9]+))*(?:\\s+--)?\\s+(?:\\S*/)?sleep\\s+"
+            - regex: "^(?:nohup|setsid)(?:\\s+-[A-Za-z-]+)*(?:\\s+--)?\\s+(?:\\S*/)?sleep\\s+"
+        - not:
+            regex: "(?:^|[\\s/])sleep\\s+infinity(?:\\s|$)"
 ---
 id: no-fixed-wait-python
 language: Python
@@ -36,23 +47,41 @@ rule:
 id: no-fixed-wait-java
 language: Java
 severity: error
-message: No Thread.sleep, TimeUnit.sleep, or LockSupport.parkNanos/Until; use CountDownLatch, WatchService, or Process.onExit instead.
+message: No Thread.sleep, TimeUnit.sleep, LockSupport.parkNanos/Until, or Robot.delay; use CountDownLatch, WatchService, or Process.onExit instead.
 rule:
   any:
     - pattern: Thread.sleep($$$)
+    - pattern: java.lang.Thread.sleep($$$)
     - pattern: TimeUnit.$UNIT.sleep($$$)
+    - pattern: java.util.concurrent.TimeUnit.$UNIT.sleep($$$)
     - pattern: LockSupport.parkNanos($$$)
+    - pattern: java.util.concurrent.locks.LockSupport.parkNanos($$$)
     - pattern: LockSupport.parkUntil($$$)
+    - pattern: java.util.concurrent.locks.LockSupport.parkUntil($$$)
+    - pattern: $ROBOT.delay($MS)
+constraints:
+  ROBOT:
+    regex: "(?i)robot"
 ---
 id: no-fixed-wait-kotlin
 language: Kotlin
 severity: error
-message: No Thread.sleep, TimeUnit.sleep, or delay pause; wait for a real signal or event instead.
+message: No Thread.sleep, TimeUnit.sleep, LockSupport.parkNanos/Until, Robot.delay, or delay pause; wait for a real signal or event instead.
 rule:
   any:
     - pattern: Thread.sleep($$$)
+    - pattern: java.lang.Thread.sleep($$$)
     - pattern: TimeUnit.$UNIT.sleep($$$)
+    - pattern: java.util.concurrent.TimeUnit.$UNIT.sleep($$$)
+    - pattern: LockSupport.parkNanos($$$)
+    - pattern: java.util.concurrent.locks.LockSupport.parkNanos($$$)
+    - pattern: LockSupport.parkUntil($$$)
+    - pattern: java.util.concurrent.locks.LockSupport.parkUntil($$$)
+    - pattern: $ROBOT.delay($MS)
     - pattern: delay($$$)
+constraints:
+  ROBOT:
+    regex: "(?i)robot"
 ---
 id: no-fixed-wait-ts
 language: TypeScript
