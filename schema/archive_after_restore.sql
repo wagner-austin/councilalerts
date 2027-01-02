@@ -26,9 +26,6 @@ VACUUM (FREEZE, ANALYZE) public.mtg_agenda_items;
 VACUUM (FREEZE, ANALYZE) public.mtg_attachments;
 VACUUM (FREEZE, ANALYZE) public.export_counts;
 
--- Second pass truncates trailing empty pages left initialized (not truncated)
--- by PostgreSQL 16 bulk-extension COPY on the first VACUUM pass; INDEX_CLEANUP
--- OFF skips full index rescans and inspects only those trailing pages.
 VACUUM (FREEZE, INDEX_CLEANUP OFF)
     public.documents,
     public.document_pages,

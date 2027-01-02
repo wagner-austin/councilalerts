@@ -1,4 +1,3 @@
-/** The published scope is pinned to the 34 Orange County city councils and council body alone. */
 import { describe, expect, it } from "vitest";
 import {
   PUBLIC_PORTAL_CATEGORY_SLUGS,

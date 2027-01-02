@@ -1,0 +1,77 @@
+id: bash
+language: Bash
+severity: error
+message: No comments in code.
+rule: { kind: comment, not: { all: [{ regex: "^#!/(\\S+( \\S+)?|usr/bin/env -S nix shell nixpkgs#\\S+ -c \\S+)$" }, { nthChild: 1 }] } }
+---
+id: python
+language: Python
+severity: error
+message: No comments in code.
+rule: { kind: comment, not: { all: [{ regex: "^#!/(\\S+( \\S+)?|usr/bin/env -S nix shell nixpkgs#\\S+ -c \\S+)$" }, { nthChild: 1 }] } }
+---
+id: nix
+language: Nix
+severity: error
+message: No comments in code.
+rule: { kind: comment }
+---
+id: typescript
+language: TypeScript
+severity: error
+message: No comments in code.
+rule: { kind: comment }
+---
+id: tsx
+language: Tsx
+severity: error
+message: No comments in code.
+rule: { kind: comment }
+---
+id: javascript
+language: JavaScript
+severity: error
+message: No comments in code.
+rule: { kind: comment }
+---
+id: yaml
+language: Yaml
+severity: error
+message: No comments in code.
+rule: { kind: comment }
+---
+id: css
+language: Css
+severity: error
+message: No comments in code.
+rule: { kind: comment }
+---
+id: html
+language: Html
+severity: error
+message: No comments in code.
+rule: { kind: comment }
+---
+id: cpp
+language: Cpp
+severity: error
+message: No comments in code.
+rule: { kind: comment }
+---
+id: haskell
+language: Haskell
+severity: error
+message: No comments in code.
+rule: { kind: comment }
+---
+id: java
+language: Java
+severity: error
+message: No comments in code.
+rule: { any: [{ kind: line_comment }, { kind: block_comment }] }
+---
+id: kotlin
+language: Kotlin
+severity: error
+message: No comments in code.
+rule: { any: [{ kind: line_comment }, { kind: multiline_comment }] }
