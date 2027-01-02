@@ -1,0 +1,59 @@
+id: workflow-no-inline-program
+language: Yaml
+severity: error
+message: No inline program, function, loop, case, interpreter, custom shell, or >15-line run step in GitHub Actions.
+files:
+  - .github/workflows/*.yml
+  - .github/workflows/*.yaml
+  - "**/.github/workflows/*.yml"
+  - "**/.github/workflows/*.yaml"
+  - .github/actions/**/action.yml
+  - .github/actions/**/action.yaml
+  - "**/.github/actions/**/action.yml"
+  - "**/.github/actions/**/action.yaml"
+rule:
+  all:
+    - any:
+        - kind: block_mapping_pair
+        - kind: flow_pair
+    - any:
+        - all:
+            - has:
+                field: key
+                regex: "^['\"]?run['\"]?$"
+            - has:
+                field: value
+                any:
+                  - regex: "(?m)(?:^\\s*|[;&|]\\s*)(?:function\\s+[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*\\s*\\(\\s*\\)\\s*\\{)"
+                  - regex: "(?s)\\b(?:for|while|until|select)\\b.*?[;\\n]\\s*do\\b"
+                  - regex: "(?m)(?:^\\s*|[;&|]\\s*)case\\s"
+                  - regex: "\\b(?:node|python3?|perl|ruby|bun|deno|tsx)\\b[^\\n]*(?:-[a-zA-Z]*[epc]\\b|--eval\\b|--print\\b|--input-type|<<)"
+                  - regex: "\\bdeno\\s+eval\\b"
+                  - regex: "[^\\n]\\|[ \\t]*(?:node|python3?|perl|ruby|bun|deno|tsx|(?:ba|da|z)?sh)\\b"
+                  - regex: "\\b(?:ba|da|z)?sh\\b[^\\n]*(?:\\s-[a-zA-Z]*c\\b|<<)"
+                  - regex: "\\b(?:jq|g?awk|mawk|nawk)\\b(?:[^'\\n]*[ \\t]'[^'\\n]*\\n|[^\\\"\\n]*[ \\t]\\\"[^\\\"\\n]*\\n|[^\\n]*\\b(?:def\\s+[A-Za-z_]|(?:for|while)\\s*\\())"
+                  - regex: "(?m)^\\s*#!"
+                  - regex: "(?:\\n[^\\n]*){15}\\n[ \\t]*\\S"
+        - all:
+            - has:
+                field: key
+                regex: "^['\"]?uses['\"]?$"
+            - has:
+                field: value
+                regex: "\\bactions/github-script\\b"
+        - all:
+            - has:
+                field: key
+                regex: "^['\"]?shell['\"]?$"
+            - has:
+                field: value
+                not:
+                  regex: "^['\"]?(?:bash|sh)['\"]?$"
+        - all:
+            - has:
+                field: key
+                regex: "^['\"]?using['\"]?$"
+            - has:
+                field: value
+                not:
+                  regex: "^['\"]?composite['\"]?$"
