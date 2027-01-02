@@ -186,25 +186,43 @@ BEGIN
     RAISE EXCEPTION 'NARROW phrase mismatch: tg=% tc=% md=% capped=%', v_tg, v_tc, v_md, v_capped;
   END IF;
 
-  -- 5. Deep-link fallback: when snippet has no timestamp, fall back to the first page timestamp.
-  IF public._compute_deep_link_seconds(
-       E'[04:12:38 - 04:16:08]\n\n[04:12:38] Opening.\n[04:15:41] Melinda Liu has staff capable of drafting.',
-       '<<Melinda>> <<Liu>> has <<staff>> capable of <<drafting>>'
-     ) <> 15158 THEN
-    RAISE EXCEPTION 'DEEP_LINK fallback expected 15158 for snippet without timestamp';
-  END IF;
-  IF public._compute_deep_link_seconds(
-       'Agenda item with no timestamps.',
-       'Agenda <<item>>'
-     ) IS NOT NULL THEN
-    RAISE EXCEPTION 'DEEP_LINK expected NULL for untimestamped page';
-  END IF;
-  IF public._compute_deep_link_seconds(
-       E'[04:12:38 - 04:16:08]\n\n[04:12:38] Opening.\n[04:15:41] Melinda Liu has staff.',
-       '[04:15:41] <<Melinda>>'
-     ) < 15158 THEN
-    RAISE EXCEPTION 'DEEP_LINK with snippet timestamp dropped below first page timestamp';
-  END IF;
+  -- 5. Deep-link placement: exact seconds for first/middle/last line without snippet mark,
+  --    excerpt not in page (falls back to first mark), untimestamped page (NULL), and present path with mark.
+  DECLARE
+    v_page text := E'[04:12:38 - 04:16:08]\n\n[04:12:38] First line alpha.\n[04:14:00] Middle line beta gamma.\n[04:15:41] Melinda Liu has staff capable of drafting.';
+    v_sec int;
+  BEGIN
+    -- First line, no mark in snippet: pos 23 of 29 between 15158 and 15240 -> 15223.
+    v_sec := public._compute_deep_link_seconds(v_page, 'First line <<alpha>>.');
+    IF v_sec IS DISTINCT FROM 15223 THEN
+      RAISE EXCEPTION 'DEEP_LINK first-line expected 15223, got %', v_sec;
+    END IF;
+    -- Middle line, no mark in snippet: pos 24 of 35 between 15240 and 15341 -> 15309.
+    v_sec := public._compute_deep_link_seconds(v_page, 'Middle line <<beta>> gamma.');
+    IF v_sec IS DISTINCT FROM 15309 THEN
+      RAISE EXCEPTION 'DEEP_LINK middle-line expected 15309, got %', v_sec;
+    END IF;
+    -- Last line, no mark in snippet: no next mark on page -> 15341 (04:15:41).
+    v_sec := public._compute_deep_link_seconds(v_page, '<<Melinda>> <<Liu>> has <<staff>> capable of <<drafting>>.');
+    IF v_sec IS DISTINCT FROM 15341 THEN
+      RAISE EXCEPTION 'DEEP_LINK last-line expected 15341, got %', v_sec;
+    END IF;
+    -- Excerpt not found in page: falls back to first page mark -> 15158 (04:12:38).
+    v_sec := public._compute_deep_link_seconds(v_page, 'nonexistent <<phrase>>');
+    IF v_sec IS DISTINCT FROM 15158 THEN
+      RAISE EXCEPTION 'DEEP_LINK missing-excerpt expected 15158, got %', v_sec;
+    END IF;
+    -- Untimestamped page -> NULL.
+    v_sec := public._compute_deep_link_seconds('Agenda item with no timestamps.', 'Agenda <<item>>');
+    IF v_sec IS NOT NULL THEN
+      RAISE EXCEPTION 'DEEP_LINK untimestamped expected NULL, got %', v_sec;
+    END IF;
+    -- Present path with mark in snippet: pos 24 of 35 between 15240 and 15341 -> 15309.
+    v_sec := public._compute_deep_link_seconds(v_page, E'Middle line <<beta>> gamma.\n[04:15:41] Melinda');
+    IF v_sec IS DISTINCT FROM 15309 THEN
+      RAISE EXCEPTION 'DEEP_LINK snippet-with-mark expected 15309, got %', v_sec;
+    END IF;
+  END;
 
   RAISE NOTICE 'archive_search_paging.sql: all assertions passed';
 END $$;

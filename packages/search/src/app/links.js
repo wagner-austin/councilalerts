@@ -52,9 +52,9 @@ export function dividerSpan() {
     return '<span class="meta-divider">&middot;</span>';
 }
 
-export function sourceButton(url, deepLinkSeconds, firstPageTimestamp) {
+export function sourceButton(url, deepLinkSeconds) {
     if (!isHttpUrl(url)) return "";
-    var finalUrl = timestampedUrl(url, deepLinkSeconds, firstPageTimestamp || "");
+    var finalUrl = timestampedUrl(url, deepLinkSeconds);
     return '<a href="' + escapeAttr(finalUrl) + '" target="_blank" rel="noopener" ' +
         'class="source-button" data-source-url="' + escapeAttr(finalUrl) + '">' +
         'Open source<span class="source-button-arrow">&nbsp;&#8599;</span></a>';

@@ -93,7 +93,7 @@ export function loadWholeDocument(documentId, matchedPage) {
         html += '<div class="doc-title">' + escapeHtml(doc.title) + "</div>" +
             documentMetaHtml(doc) +
             '<div class="doc-actions">' +
-            sourceButton(doc.source, null, "") +
+            sourceButton(doc.source, null) +
             "</div>" +
             '<div class="doc-progress" id="doc-progress"></div>' +
             '<button type="button" class="doc-more" id="doc-earlier" hidden>Show earlier pages</button>' +

@@ -86,41 +86,6 @@ describe("decodeArchiveSearchResult", () => {
     expect(unbound.rows[0]?.homeMeetingId).toBeNull();
   });
 
-  it("falls back deepLinkSeconds to firstPageTimestamp when snippet lacked a timestamp", () => {
-    const hms = decodeArchiveSearchResult([
-      makeSearchRow({
-        first_page_timestamp: "04:12:38",
-        deep_link_seconds: null,
-      }),
-    ]);
-    expect(hms.rows[0]?.firstPageTimestamp).toBe("04:12:38");
-    expect(hms.rows[0]?.deepLinkSeconds).toBe(15158);
-
-    const ms = decodeArchiveSearchResult([
-      makeSearchRow({
-        first_page_timestamp: "12:34",
-        deep_link_seconds: null,
-      }),
-    ]);
-    expect(ms.rows[0]?.deepLinkSeconds).toBe(754);
-
-    const explicit = decodeArchiveSearchResult([
-      makeSearchRow({
-        first_page_timestamp: "04:12:38",
-        deep_link_seconds: 15341,
-      }),
-    ]);
-    expect(explicit.rows[0]?.deepLinkSeconds).toBe(15341);
-
-    const explicitZero = decodeArchiveSearchResult([
-      makeSearchRow({
-        first_page_timestamp: "04:12:38",
-        deep_link_seconds: 0,
-      }),
-    ]);
-    expect(explicitZero.rows[0]?.deepLinkSeconds).toBe(0);
-  });
-
   it("refuses inconsistent home meeting, page counts, or zero group count", () => {
     expect(() =>
       decodeArchiveSearchResult([makeSearchRow({ home_meeting_id: null })]),

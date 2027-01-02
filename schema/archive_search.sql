@@ -41,7 +41,12 @@ DECLARE
   snippet_first_marker TEXT;
   marker_strings TEXT[];
   snippet_first_idx INT;
+  plain_snippet TEXT;
+  snippet_pos INT;
+  match_pos INT;
+  start_idx INT;
   segment_start_marker TEXT;
+  segment_end_marker TEXT;
   segment_start_pos INT;
   segment_end_pos INT;
   segment_text TEXT;
@@ -58,26 +63,51 @@ BEGIN
   END IF;
 
   snippet_first_marker := substring(p_snippet from '\[(\d{1,2}:\d{2}(?::\d{2})?)\]');
-  IF snippet_first_marker IS NULL THEN
-    RETURN public._ts_to_seconds(marker_strings[1]);
+  IF snippet_first_marker IS NOT NULL THEN
+    snippet_first_idx := array_position(marker_strings, snippet_first_marker);
+    IF snippet_first_idx IS NULL OR snippet_first_idx <= 1 THEN
+      RETURN public._ts_to_seconds(marker_strings[1]);
+    END IF;
+    segment_start_marker := marker_strings[snippet_first_idx - 1];
+    segment_end_marker := snippet_first_marker;
+  ELSE
+    plain_snippet := replace(replace(p_snippet, '<<', ''), '>>', '');
+    snippet_pos := CASE WHEN plain_snippet <> '' THEN position(plain_snippet in p_content) ELSE 0 END;
+    IF snippet_pos = 0 THEN
+      RETURN public._ts_to_seconds(marker_strings[1]);
+    END IF;
+
+    matched_word := substring(p_snippet from '<<(.+?)>>');
+    IF matched_word IS NOT NULL AND matched_word <> '' AND position(matched_word in plain_snippet) > 0 THEN
+      match_pos := snippet_pos + position(matched_word in plain_snippet) - 1;
+    ELSE
+      match_pos := snippet_pos;
+    END IF;
+
+    SELECT m[1] INTO segment_start_marker
+    FROM regexp_matches(substring(p_content from 1 for match_pos), '\[(\d{1,2}:\d{2}(?::\d{2})?)\]', 'g') WITH ORDINALITY t(m, ord)
+    ORDER BY ord DESC
+    LIMIT 1;
+    IF segment_start_marker IS NULL THEN
+      RETURN public._ts_to_seconds(marker_strings[1]);
+    END IF;
+
+    start_idx := array_position(marker_strings, segment_start_marker);
+    IF start_idx IS NULL OR start_idx >= array_length(marker_strings, 1) THEN
+      RETURN public._ts_to_seconds(segment_start_marker);
+    END IF;
+    segment_end_marker := marker_strings[start_idx + 1];
   END IF;
 
-  snippet_first_idx := array_position(marker_strings, snippet_first_marker);
-
-  IF snippet_first_idx IS NULL OR snippet_first_idx <= 1 THEN
-    RETURN public._ts_to_seconds(marker_strings[1]);
-  END IF;
-
-  segment_start_marker := marker_strings[snippet_first_idx - 1];
   segment_start_sec := public._ts_to_seconds(segment_start_marker);
-  segment_end_sec := public._ts_to_seconds(snippet_first_marker);
+  segment_end_sec := public._ts_to_seconds(segment_end_marker);
   IF segment_start_sec IS NULL OR segment_end_sec IS NULL
      OR segment_end_sec <= segment_start_sec THEN
     RETURN segment_start_sec;
   END IF;
 
   segment_start_pos := position('[' || segment_start_marker || ']' in p_content);
-  segment_end_pos := position('[' || snippet_first_marker || ']' in p_content);
+  segment_end_pos := position('[' || segment_end_marker || ']' in p_content);
   IF segment_start_pos = 0 OR segment_end_pos = 0
      OR segment_end_pos <= segment_start_pos THEN
     RETURN segment_start_sec;
@@ -88,14 +118,20 @@ BEGIN
     RETURN segment_start_sec;
   END IF;
 
-  matched_word := substring(p_snippet from '<<(.+?)>>');
-  IF matched_word IS NULL OR matched_word = '' THEN
-    RETURN segment_start_sec;
-  END IF;
-
-  word_pos_in_segment := position(matched_word in segment_text);
-  IF word_pos_in_segment = 0 THEN
-    RETURN segment_start_sec;
+  IF match_pos IS NOT NULL THEN
+    word_pos_in_segment := match_pos - segment_start_pos + 1;
+    IF word_pos_in_segment <= 0 OR word_pos_in_segment > segment_text_length THEN
+      RETURN segment_start_sec;
+    END IF;
+  ELSE
+    matched_word := substring(p_snippet from '<<(.+?)>>');
+    IF matched_word IS NULL OR matched_word = '' THEN
+      RETURN segment_start_sec;
+    END IF;
+    word_pos_in_segment := position(matched_word in segment_text);
+    IF word_pos_in_segment = 0 THEN
+      RETURN segment_start_sec;
+    END IF;
   END IF;
 
   RETURN segment_start_sec +
