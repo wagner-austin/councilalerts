@@ -21,86 +21,42 @@ interface DateMatch {
   readonly end: number;
 }
 
-export interface _Exec3Result {
-  readonly groups: readonly [string, string, string];
-  readonly matched: string;
-  readonly index: number;
-}
-
-export function _execAndDecode3(
-  re: RegExp,
-  input: string,
-): _Exec3Result | undefined {
-  let result: _Exec3Result | undefined;
-
-  input.replace(
-    re,
-    function (...args: readonly unknown[]): string {
-      const substring = args[0];
-      const g1 = args[1];
-      const g2 = args[2];
-      const g3 = args[3];
-      if (
-        typeof substring === "string" &&
-        typeof g1 === "string" &&
-        typeof g2 === "string" &&
-        typeof g3 === "string"
-      ) {
-
-        const offset = Number(args[args.length - 2]);
-        result = {
-          groups: [g1, g2, g3],
-          matched: substring,
-          index: offset,
-        };
-      }
-
-      return "";
-    },
-  );
-  return result;
-}
-
 export function extractDate(raw: string): DateMatch | undefined {
-  const iso = _execAndDecode3(ISO_DATE_PATTERN, raw);
-  if (iso !== undefined) {
-    const [y, mo, d] = iso.groups;
+  const iso = ISO_DATE_PATTERN.exec(raw);
+  if (iso !== null && iso[1] !== undefined && iso[2] !== undefined && iso[3] !== undefined) {
     return {
       iso: joinIsoDate(
-        Number.parseInt(y, 10),
-        Number.parseInt(mo, 10),
-        Number.parseInt(d, 10),
+        Number.parseInt(iso[1], 10),
+        Number.parseInt(iso[2], 10),
+        Number.parseInt(iso[3], 10),
       ),
       start: iso.index,
-      end: iso.index + iso.matched.length,
+      end: iso.index + iso[0].length,
     };
   }
-  const us = _execAndDecode3(US_DATE_PATTERN, raw);
-  if (us !== undefined) {
-    const [mo, d, y] = us.groups;
+  const us = US_DATE_PATTERN.exec(raw);
+  if (us !== null && us[1] !== undefined && us[2] !== undefined && us[3] !== undefined) {
     return {
       iso: joinIsoDate(
-        fullYear(y),
-        Number.parseInt(mo, 10),
-        Number.parseInt(d, 10),
+        fullYear(us[3]),
+        Number.parseInt(us[1], 10),
+        Number.parseInt(us[2], 10),
       ),
       start: us.index,
-      end: us.index + us.matched.length,
+      end: us.index + us[0].length,
     };
   }
-  const verbal = _execAndDecode3(VERBAL_DATE_PATTERN, raw);
-  if (verbal !== undefined) {
-    const [monthName, dayStr, yearStr] = verbal.groups;
+  const verbal = VERBAL_DATE_PATTERN.exec(raw);
+  if (verbal !== null && verbal[1] !== undefined && verbal[2] !== undefined && verbal[3] !== undefined) {
     return {
       iso: joinIsoDate(
-        Number.parseInt(yearStr, 10),
-        requireMonthNumber(monthName),
-        Number.parseInt(dayStr, 10),
+        Number.parseInt(verbal[3], 10),
+        requireMonthNumber(verbal[1]),
+        Number.parseInt(verbal[2], 10),
       ),
       start: verbal.index,
-      end: verbal.index + verbal.matched.length,
+      end: verbal.index + verbal[0].length,
     };
   }
   return undefined;
 }
-

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { _execAndDecode3, parseSearchQuery } from "../src/index.js";
+import { parseSearchQuery } from "../src/index.js";
 import { joinIsoDate, MONTH_NAMES } from "@councilalerts/shared";
 import { PUBLIC_PORTAL_CATEGORY_SLUGS } from "@councilalerts/public-portal";
 
@@ -116,25 +116,6 @@ describe("parseSearchQuery — every SOURCE_REGISTRY body is recognized", () => 
   });
 });
 
-describe("_execAndDecode3 (internal helper)", () => {
-  it("returns groups tuple + matched span when the regex has 3 capture groups", () => {
-    const result = _execAndDecode3(/(\w+)-(\w+)-(\w+)/, "alpha-beta-gamma");
-    if (result === undefined) throw new Error("expected match");
-    expect(result.groups).toEqual(["alpha", "beta", "gamma"]);
-    expect(result.matched).toBe("alpha-beta-gamma");
-    expect(result.index).toBe(0);
-  });
-
-  it("returns undefined when the regex does not match", () => {
-    const result = _execAndDecode3(/(\d+)-(\d+)-(\d+)/, "no-digits-here");
-    expect(result).toBeUndefined();
-  });
-
-  it("returns undefined when the regex has fewer than 3 capture groups", () => {
-    const result = _execAndDecode3(/(\w+)/, "alpha");
-    expect(result).toBeUndefined();
-  });
-});
 
 describe("a date with its month in words", () => {
   it.each(MONTH_NAMES.map((name, index) => [name, joinIsoDate(2026, index + 1, 23)]))(

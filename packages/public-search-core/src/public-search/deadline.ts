@@ -1,13 +1,9 @@
 import { PublicSearchTimeoutError } from "./timeout.js";
 
 export interface PublicSearchDeadline {
-
   readonly budgetMs: number;
-
   readonly remainingMs: () => number;
-
   readonly statementTimeoutMs: () => number;
-
   readonly within: <T>(op: Promise<T>) => Promise<T>;
 }
 
@@ -25,18 +21,17 @@ export function startPublicSearchDeadline(budgetMs: number): PublicSearchDeadlin
     },
     statementTimeoutMs: (): number => Math.max(1, leftMs()),
     within: async <T>(op: Promise<T>): Promise<T> => {
-      let alarmHandle!: ReturnType<typeof setTimeout>;
+      const signal = AbortSignal.timeout(Math.max(0, leftMs()));
       const alarm = new Promise<never>((_resolve, reject) => {
-        alarmHandle = setTimeout(() => {
-          reject(new PublicSearchTimeoutError(budgetMs));
-        }, Math.max(0, leftMs()));
+        signal.addEventListener(
+          "abort",
+          () => {
+            reject(new PublicSearchTimeoutError(budgetMs));
+          },
+          { once: true },
+        );
       });
-      return Promise.race([
-        op.finally(() => {
-          clearTimeout(alarmHandle);
-        }),
-        alarm,
-      ]);
+      return Promise.race([op, alarm]);
     },
   };
 }
