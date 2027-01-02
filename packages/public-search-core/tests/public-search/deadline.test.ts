@@ -1,7 +1,9 @@
 import {
+  afterEach,
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 import type { PublicPoolSearchResult } from "../../src/archive-types.js";
 import type { PublicSearchReads } from "../../src/reads.js";
@@ -23,7 +25,6 @@ import {
   makeSearchHit,
   productionDeadline,
   searchParams,
-  sleep,
   zeroWhenFaceted,
 } from "./_harness.js";
 
@@ -59,6 +60,10 @@ function thrownBy(call: () => number): unknown {
 }
 
 describe("startPublicSearchDeadline", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("starts with the whole budget left", () => {
     const beforeStartMs = performance.now();
     const deadline = startPublicSearchDeadline(20_000);
@@ -74,11 +79,12 @@ describe("startPublicSearchDeadline", () => {
     expect(statementTimeoutMs).toBeGreaterThanOrEqual(leastLeftMs);
   });
 
-  it("counts real time against the budget", async () => {
+  it("counts real time against the budget", () => {
+    vi.useFakeTimers();
     const deadline = startPublicSearchDeadline(20_000);
     const afterStartMs = performance.now();
 
-    await sleep(60);
+    vi.advanceTimersByTime(60);
 
     const beforeReadMs = performance.now();
     const remainingMs = deadline.remainingMs();
@@ -86,10 +92,11 @@ describe("startPublicSearchDeadline", () => {
     expect(remainingMs).toBeLessThanOrEqual(20_000 - 50);
   });
 
-  it("refuses a stage once the budget is spent, naming the whole budget", async () => {
+  it("refuses a stage once the budget is spent, naming the whole budget", () => {
+    vi.useFakeTimers();
     const deadline = startPublicSearchDeadline(20);
 
-    await sleep(40);
+    vi.advanceTimersByTime(40);
 
     const thrown = thrownBy(deadline.remainingMs);
     if (!(thrown instanceof PublicSearchTimeoutError)) {
@@ -99,17 +106,21 @@ describe("startPublicSearchDeadline", () => {
     expect(thrown.message).toBe(publicSearchTimeoutMessage(20));
   });
 
-  it("gives a statement 1 ms, never 0, once the budget is spent", async () => {
-
+  it("gives a statement 1 ms, never 0, once the budget is spent", () => {
+    vi.useFakeTimers();
     const deadline = startPublicSearchDeadline(20);
 
-    await sleep(40);
+    vi.advanceTimersByTime(40);
 
     expect(deadline.statementTimeoutMs()).toBe(1);
   });
 });
 
 describe("PublicSearchDeadline.within", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("settles with the work when it finishes inside the budget", async () => {
     const deadline = startPublicSearchDeadline(1_000);
 
@@ -125,27 +136,40 @@ describe("PublicSearchDeadline.within", () => {
   });
 
   it("answers the timeout when the work outlives the budget", async () => {
+    vi.useFakeTimers();
     const deadline = startPublicSearchDeadline(30);
     let workFinished = false;
-
-    const outcome = deadline.within(sleep(500).then(() => {
+    let resolveWork: ((value: string) => void) | undefined;
+    const slow = new Promise<string>((resolve) => {
+      resolveWork = resolve;
+    }).then((value) => {
       workFinished = true;
-      return "too late";
-    }));
+      return value;
+    });
 
-    await expect(outcome).rejects.toBeInstanceOf(PublicSearchTimeoutError);
+    const outcome = deadline.within(slow);
+    const assertion = expect(outcome).rejects.toBeInstanceOf(PublicSearchTimeoutError);
+    await vi.advanceTimersByTimeAsync(30);
+    await assertion;
     expect(workFinished).toBe(false);
+    resolveWork?.("too late");
+    await Promise.resolve();
   });
 
   it("observes a rejection the work delivers after the budget ran out", async () => {
-
+    vi.useFakeTimers();
     const deadline = startPublicSearchDeadline(20);
-    const late = sleep(60).then((): string => {
-      throw new Error("statement failed after the reader was answered");
+    let rejectLate: ((err: Error) => void) | undefined;
+    const late = new Promise<string>((_resolve, reject) => {
+      rejectLate = reject;
     });
 
-    await expect(deadline.within(late)).rejects.toBeInstanceOf(PublicSearchTimeoutError);
-    await sleep(80);
+    const outcome = deadline.within(late);
+    const assertion = expect(outcome).rejects.toBeInstanceOf(PublicSearchTimeoutError);
+    await vi.advanceTimersByTimeAsync(20);
+    await assertion;
+    rejectLate?.(new Error("statement failed after the reader was answered"));
+    await Promise.resolve();
   });
 });
 

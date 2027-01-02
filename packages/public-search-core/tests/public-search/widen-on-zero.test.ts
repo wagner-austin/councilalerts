@@ -2,6 +2,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 import { PUBLIC_PORTAL_CATEGORY_SLUGS } from "@councilalerts/public-portal";
 import { PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS } from "@councilalerts/shared";
@@ -183,26 +184,32 @@ describe("handlePublicSearch — widen-on-zero", () => {
   });
 
   it("gives the retry only what the first attempt left of the request's budget", async () => {
+    vi.useFakeTimers();
+    try {
+      const sleepMs = 50;
+      const timerSlackMs = 10;
+      const { hooks, calls } = buildFakeHooks({
+        searchResponder: zeroWhenFaceted,
+        onSearch: () => {
+          vi.advanceTimersByTime(sleepMs);
+        },
+      });
 
-    const sleepMs = 50;
-    const timerSlackMs = 10;
-    const { hooks, calls } = buildFakeHooks({
-      searchResponder: zeroWhenFaceted,
-      searchSleepMs: sleepMs,
-    });
+      await handlePublicSearch(hooks, productionDeadline(), searchParams({ query: "video" }));
 
-    await handlePublicSearch(hooks, productionDeadline(), searchParams({ query: "video" }));
-
-    expect(calls).toHaveLength(2);
-    const firstBudget = calls[0]?.statementTimeoutMs;
-    const retryBudget = calls[1]?.statementTimeoutMs;
-    if (firstBudget === undefined || retryBudget === undefined) {
-      throw new Error("an attempt recorded no statement timeout");
+      expect(calls).toHaveLength(2);
+      const firstBudget = calls[0]?.statementTimeoutMs;
+      const retryBudget = calls[1]?.statementTimeoutMs;
+      if (firstBudget === undefined || retryBudget === undefined) {
+        throw new Error("an attempt recorded no statement timeout");
+      }
+      expect(firstBudget).toBeLessThanOrEqual(PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS);
+      expect(firstBudget).toBeGreaterThan(PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS - sleepMs);
+      expect(retryBudget).toBeLessThanOrEqual(firstBudget - (sleepMs - timerSlackMs));
+      expect(retryBudget).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
     }
-    expect(firstBudget).toBeLessThanOrEqual(PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS);
-    expect(firstBudget).toBeGreaterThan(PUBLIC_SEARCH_STATEMENT_TIMEOUT_MS - sleepMs);
-    expect(retryBudget).toBeLessThanOrEqual(firstBudget - (sleepMs - timerSlackMs));
-    expect(retryBudget).toBeGreaterThan(0);
   });
 
   it("logs the relaxed facets so empty facets are findable in the log", async () => {

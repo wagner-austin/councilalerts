@@ -142,6 +142,10 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
     const exitCodes: number[] = [];
     const logs: string[] = [];
     let poolEnded = 0;
+    let resolveExit: ((code: number) => void) | undefined;
+    const exited = new Promise<number>((resolve) => {
+      resolveExit = resolve;
+    });
 
     const proc: ArchiveProcessLike = {
       env: {
@@ -155,6 +159,7 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
       },
       exit: (code) => {
         exitCodes.push(code);
+        resolveExit?.(code);
       },
     };
 
@@ -188,7 +193,7 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
     expect(onInt).toBeTypeOf("function");
     onTerm?.();
     onInt?.();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await exited;
 
     expect(poolEnded).toBe(1);
     expect(exitCodes).toEqual([0]);
@@ -198,6 +203,10 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
   it("constructs default pg.Pool, local embedder, and stdout logger in runArchiveServerFromProcess", async () => {
     const listeners = new Map<NodeJS.Signals, () => void>();
     const exitCodes: number[] = [];
+    let resolveExit: ((code: number) => void) | undefined;
+    const exited = new Promise<number>((resolve) => {
+      resolveExit = resolve;
+    });
     const proc: ArchiveProcessLike = {
       env: {
         HOST: "127.0.0.1",
@@ -210,6 +219,7 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
       },
       exit: (code) => {
         exitCodes.push(code);
+        resolveExit?.(code);
       },
     };
 
@@ -218,7 +228,7 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
     expect(health.status).toBe(200);
 
     listeners.get("SIGTERM")?.();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await exited;
     expect(exitCodes).toEqual([0]);
   });
 

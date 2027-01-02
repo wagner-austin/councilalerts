@@ -2,6 +2,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 import { PUBLIC_PORTAL_CATEGORY_SLUGS } from "@councilalerts/public-portal";
 import {
@@ -195,33 +196,41 @@ describe("handlePublicSearch", () => {
   });
 
   it("emits the slow_public_search log line when latency exceeds the 500ms threshold", async () => {
+    vi.useFakeTimers();
+    try {
+      const { hooks, logLines } = buildFakeHooks({
+        onSearch: () => {
+          vi.advanceTimersByTime(600);
+        },
+      });
+      const params: PublicSearchParams = {
+        query: "slow-test",
+        offset: 0,
+        limit: 20,
+        meetingDateOverride: undefined,
+        docTypeOverride: undefined,
+        jurisdictionsOverride: undefined,
+        bodyOverride: undefined,
+        sortOverride: undefined,
+      };
 
-    const { hooks, logLines } = buildFakeHooks({ searchSleepMs: 600 });
-    const params: PublicSearchParams = {
-      query: "slow-test",
-      offset: 0,
-      limit: 20,
-      meetingDateOverride: undefined,
-      docTypeOverride: undefined,
-      jurisdictionsOverride: undefined,
-      bodyOverride: undefined,
-      sortOverride: undefined,
-    };
+      const outcome = await handlePublicSearch(hooks, productionDeadline(), params);
 
-    const outcome = await handlePublicSearch(hooks, productionDeadline(), params);
-
-    expect(outcome.sqlMs).toBeGreaterThanOrEqual(500);
-    expect(outcome.latencyMs).toBeGreaterThan(500);
-    expect(logLines).toHaveLength(2);
-    const events: string[] = [];
-    for (const line of logLines) {
-      const parsed: unknown = JSON.parse(line);
-      if (!isRecord(parsed)) throw new Error("expected object");
-      const evt = parsed["event"];
-      if (typeof evt !== "string") throw new Error("event must be string");
-      events.push(evt);
+      expect(outcome.sqlMs).toBeGreaterThanOrEqual(500);
+      expect(outcome.latencyMs).toBeGreaterThan(500);
+      expect(logLines).toHaveLength(2);
+      const events: string[] = [];
+      for (const line of logLines) {
+        const parsed: unknown = JSON.parse(line);
+        if (!isRecord(parsed)) throw new Error("expected object");
+        const evt = parsed["event"];
+        if (typeof evt !== "string") throw new Error("event must be string");
+        events.push(evt);
+      }
+      expect(events.sort()).toEqual(["public_search", "slow_public_search"]);
+    } finally {
+      vi.useRealTimers();
     }
-    expect(events.sort()).toEqual(["public_search", "slow_public_search"]);
   });
 
   it("emits sql_ms on the structured log line for the real-query happy path", async () => {
