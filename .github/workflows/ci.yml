@@ -11,20 +11,6 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
-        env:
-          POSTGRES_DB: archive_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: testpassword
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres -d archive_test"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
     steps:
       - uses: actions/checkout@v7
       - name: No new helper programs
@@ -39,6 +25,17 @@ jobs:
           ! git grep -n 'ast-grep-[i]gnore'
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - name: Start PostgreSQL 16 with RUM
+        run: |
+          docker build -t councilalerts-pg-test -f schema/Dockerfile.postgres schema
+          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          docker run -d --name councilalerts-pg-test -p 5432:5432 -e POSTGRES_DB=archive_test -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=testpassword --health-cmd="pg_isready -U postgres -d archive_test" --health-interval=1s --health-timeout=5s --health-retries=30 councilalerts-pg-test
+          mkfifo /tmp/pg-events.fifo
+          timeout 60 docker events --since "$since" --filter container=councilalerts-pg-test --filter event=health_status --format '{{.Action}}' > /tmp/pg-events.fifo &
+          ev_pid=$!
+          grep -m1 -qx 'health_status: healthy' < /tmp/pg-events.fifo
+          kill "$ev_pid" 2>/dev/null || true
+          rm -f /tmp/pg-events.fifo
       - name: Verify archive_search SQL in PostgreSQL 16
         env:
           PGPASSWORD: testpassword
@@ -117,3 +114,6 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d load_smoke_new -v ON_ERROR_STOP=1 -c "DELETE FROM public.export_counts;"
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -v db=load_smoke -v stage_db=load_smoke_new -v old_db=load_smoke_old -f schema/archive_swap.sql
           if psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -v db=load_smoke -v stage_db=load_smoke_new -v old_db=load_smoke_old -v replace=1 -f schema/archive_prepare_stage.sql; then exit 1; fi
+      - name: Clean up PostgreSQL test container
+        if: always()
+        run: docker rm -f councilalerts-pg-test 2>/dev/null || true

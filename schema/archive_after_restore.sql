@@ -12,6 +12,10 @@ GRANT USAGE ON SCHEMA public TO archive_reader;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO archive_reader;
 ALTER ROLE archive_reader SET default_transaction_read_only = on;
 
+CREATE EXTENSION IF NOT EXISTS rum;
+CREATE INDEX IF NOT EXISTS idx_document_pages_rum ON public.document_pages USING rum (content_tsv rum_tsvector_ops);
+DROP INDEX IF EXISTS public.idx_document_pages_tsv;
+
 VACUUM (FREEZE, ANALYZE) public.documents;
 VACUUM (FREEZE, ANALYZE) public.document_pages;
 VACUUM (FREEZE, ANALYZE) public.document_category_links;

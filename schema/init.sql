@@ -1,4 +1,5 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS rum;
 
 DO $$
 BEGIN
@@ -362,7 +363,7 @@ CREATE INDEX idx_document_pages_document_id ON public.document_pages USING btree
 
 CREATE INDEX idx_document_pages_tenant_id ON public.document_pages USING btree (tenant_id);
 
-CREATE INDEX idx_document_pages_tsv ON public.document_pages USING gin (content_tsv);
+CREATE INDEX idx_document_pages_rum ON public.document_pages USING rum (content_tsv rum_tsvector_ops);
 
 CREATE INDEX idx_documents_meeting_date ON public.documents USING btree (meeting_date) WHERE (meeting_date IS NOT NULL);
 
