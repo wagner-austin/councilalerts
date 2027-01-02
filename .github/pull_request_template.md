@@ -1,5 +1,7 @@
-- What problem does this solve, and what changes for users or maintainers?
-- Proof (command and result):
-- What trade-off should reviewers know about? Omit if none.
-- Open a revert PR. List any extra recovery steps.
+- What changes for users or maintainers, and why? What did we delete or move?
+- For any replacement or new step, link the tool-evaluation evidence. Verify the latest stable and tested versions and why any custom code remains.
+- Does any legacy path, compatibility shim or arbitrary wait remain?
+- Which checks proved the result? Give the command, result and run link.
+- What trade-offs remain? Omit if none.
+- How can we roll back? List anything needed beyond reverting this PR.
 - Closes #… (only for an issue your readers can open).
