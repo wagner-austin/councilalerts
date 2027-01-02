@@ -52,6 +52,8 @@ WORKDIR /app
 
 COPY --from=prod-deps --chown=app:app /app/package.json ./
 COPY --from=prod-deps --chown=app:app /app/node_modules ./node_modules
+COPY --from=prod-deps --chown=app:app /app/packages/public-search-core/node_modules ./packages/public-search-core/node_modules
+COPY --from=prod-deps --chown=app:app /app/packages/archive-web/node_modules ./packages/archive-web/node_modules
 COPY --from=builder --chown=app:app /app/packages/shared/dist ./packages/shared/dist
 COPY --from=builder --chown=app:app /app/packages/shared/package.json ./packages/shared/
 COPY --from=builder --chown=app:app /app/packages/public-portal/dist ./packages/public-portal/dist

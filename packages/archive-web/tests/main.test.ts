@@ -15,13 +15,13 @@ import {
 } from "../src/server.js";
 import type { ArchiveProcessLike, ClosableArchivePool } from "../src/server.js";
 
-function loopbackGet(
+function loopbackRequest(
   port: number,
-  path: string,
+  path: string, method = "GET",
 ): Promise<{ readonly status: number; readonly body: string }> {
   return new Promise((resolve, reject) => {
     const req = httpRequest(
-      { host: "127.0.0.1", port, path, method: "GET" },
+      { host: "127.0.0.1", port, path, method },
       (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -169,16 +169,18 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
             log: (...args) => logs.push(args.map(String).join(" ")),
     });
 
-    const health = await loopbackGet(running.port, "/healthz");
+    const health = await loopbackRequest(running.port, "/healthz");
     expect(health.status).toBe(200);
     expect(JSON.parse(health.body)).toEqual({ status: "ok" });
 
-    const catalog = await loopbackGet(running.port, "/public/catalog");
+    const catalog = await loopbackRequest(running.port, "/public/catalog");
     expect(catalog.status).toBe(200);
     expect(JSON.parse(catalog.body)).toMatchObject({ documents: 0 });
 
-    const missing = await loopbackGet(running.port, "/public/telemetry");
+    const missing = await loopbackRequest(running.port, "/public/telemetry");
     expect(missing.status).toBe(404);
+    const trace = await loopbackRequest(running.port, "/public/search", "TRACE");
+    expect(trace.status).toBe(405);
 
     const onTerm = listeners.get("SIGTERM");
     const onInt = listeners.get("SIGINT");
@@ -212,7 +214,7 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
     };
 
     const running = await runArchiveServerFromProcess(proc);
-    const health = await loopbackGet(running.port, "/healthz");
+    const health = await loopbackRequest(running.port, "/healthz");
     expect(health.status).toBe(200);
 
     listeners.get("SIGTERM")?.();
@@ -280,11 +282,11 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
       { siteOrigin: "https://example.com" },
     );
     try {
-      const resp1 = await loopbackGet(server.port, "/public/catalog");
+      const resp1 = await loopbackRequest(server.port, "/public/catalog");
       expect(resp1.status).toBe(500);
       expect(JSON.parse(resp1.body)).toEqual({ error: "Internal server error" });
 
-      const resp2 = await loopbackGet(server.port, "/public/catalog");
+      const resp2 = await loopbackRequest(server.port, "/public/catalog");
       expect(resp2.status).toBe(500);
     } finally {
       await server.close();

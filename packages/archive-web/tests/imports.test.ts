@@ -13,6 +13,8 @@ const ALLOWED_EXTERNAL_PACKAGES: ReadonlySet<string> = new Set([
   "@councilalerts/search-query-parser",
   "@councilalerts/public-portal",
   "pg",
+  "hono",
+  "@hono/node-server",
 ]);
 
 function collectTsFiles(dir: string): readonly string[] {
@@ -89,6 +91,8 @@ describe("archive-web/src import allowlist", () => {
     expect(isAllowedSpecifier("@councilalerts/public-portal")).toBe(true);
     expect(isAllowedSpecifier("@councilalerts/embed")).toBe(false);
     expect(isAllowedSpecifier("pg")).toBe(true);
+    expect(isAllowedSpecifier("hono")).toBe(true);
+    expect(isAllowedSpecifier("@hono/node-server")).toBe(true);
     expect(isAllowedSpecifier("node:http")).toBe(true);
     expect(isAllowedSpecifier("./routes.js")).toBe(true);
   });
