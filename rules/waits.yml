@@ -1,0 +1,221 @@
+id: no-fixed-wait-bash
+language: Bash
+severity: error
+message: No fixed sleep in shell; wait for a real signal, inotifywait, or curl --retry instead (sleep infinity is allowed for keep-alive stubs).
+rule:
+  kind: command
+  all:
+    - has:
+        field: name
+        regex: "(?:^|/)sleep$"
+    - not:
+        has:
+          field: argument
+          regex: "^infinity$"
+---
+id: no-fixed-wait-python
+language: Python
+severity: error
+message: No time.sleep or asyncio.sleep; wait for a real signal, inotify, or event instead.
+rule:
+  kind: call
+  has:
+    field: function
+    regex: "^(?:(?:time|asyncio)\\.)?sleep$"
+---
+id: no-fixed-wait-go
+language: Go
+severity: error
+message: No time.Sleep; wait for a channel, sync.Cond, or process signal instead.
+rule:
+  kind: call_expression
+  has:
+    field: function
+    regex: "^time\\.Sleep$"
+---
+id: no-fixed-wait-java
+language: Java
+severity: error
+message: No Thread.sleep, TimeUnit.sleep, or LockSupport.parkNanos/Until; use CountDownLatch, WatchService, or Process.onExit instead.
+rule:
+  any:
+    - pattern: Thread.sleep($$$)
+    - pattern: TimeUnit.$UNIT.sleep($$$)
+    - pattern: LockSupport.parkNanos($$$)
+    - pattern: LockSupport.parkUntil($$$)
+---
+id: no-fixed-wait-kotlin
+language: Kotlin
+severity: error
+message: No Thread.sleep, TimeUnit.sleep, or delay pause; wait for a real signal or event instead.
+rule:
+  any:
+    - pattern: Thread.sleep($$$)
+    - pattern: TimeUnit.$UNIT.sleep($$$)
+    - pattern: delay($$$)
+---
+id: no-fixed-wait-ts
+language: TypeScript
+severity: error
+message: No fixed setTimeout pause, timers/promises sleep, or waitForTimeout; wait for an event or use vi.useFakeTimers in tests.
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        regex: "^['\"](?:node:)?timers/promises['\"]$"
+    - pattern: $X.waitForTimeout($$$)
+    - kind: new_expression
+      all:
+        - has:
+            field: constructor
+            regex: "^Promise$"
+        - has:
+            stopBy: end
+            kind: call_expression
+            has:
+              field: function
+              regex: "^(?:(?:globalThis|window)\\.)?setTimeout$"
+        - not:
+            has:
+              stopBy: end
+              kind: call_expression
+              has:
+                field: function
+                regex: "^(?:(?:globalThis|window)\\.)?clearTimeout$"
+        - not:
+            has:
+              stopBy: end
+              kind: call_expression
+              has:
+                field: function
+                regex: "^reject"
+    - kind: expression_statement
+      has:
+        kind: call_expression
+        has:
+          field: function
+          regex: "^(?:(?:globalThis|window)\\.)?setTimeout$"
+---
+id: no-fixed-wait-tsx
+language: Tsx
+severity: error
+message: No fixed setTimeout pause, timers/promises sleep, or waitForTimeout; wait for an event or use vi.useFakeTimers in tests.
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        regex: "^['\"](?:node:)?timers/promises['\"]$"
+    - pattern: $X.waitForTimeout($$$)
+    - kind: new_expression
+      all:
+        - has:
+            field: constructor
+            regex: "^Promise$"
+        - has:
+            stopBy: end
+            kind: call_expression
+            has:
+              field: function
+              regex: "^(?:(?:globalThis|window)\\.)?setTimeout$"
+        - not:
+            has:
+              stopBy: end
+              kind: call_expression
+              has:
+                field: function
+                regex: "^(?:(?:globalThis|window)\\.)?clearTimeout$"
+        - not:
+            has:
+              stopBy: end
+              kind: call_expression
+              has:
+                field: function
+                regex: "^reject"
+    - kind: expression_statement
+      has:
+        kind: call_expression
+        has:
+          field: function
+          regex: "^(?:(?:globalThis|window)\\.)?setTimeout$"
+---
+id: no-fixed-wait-js
+language: JavaScript
+severity: error
+message: No fixed setTimeout pause, timers/promises sleep, or waitForTimeout; wait for an event or use vi.useFakeTimers in tests.
+rule:
+  any:
+    - kind: import_statement
+      has:
+        field: source
+        regex: "^['\"](?:node:)?timers/promises['\"]$"
+    - pattern: $X.waitForTimeout($$$)
+    - kind: new_expression
+      all:
+        - has:
+            field: constructor
+            regex: "^Promise$"
+        - has:
+            stopBy: end
+            kind: call_expression
+            has:
+              field: function
+              regex: "^(?:(?:globalThis|window)\\.)?setTimeout$"
+        - not:
+            has:
+              stopBy: end
+              kind: call_expression
+              has:
+                field: function
+                regex: "^(?:(?:globalThis|window)\\.)?clearTimeout$"
+        - not:
+            has:
+              stopBy: end
+              kind: call_expression
+              has:
+                field: function
+                regex: "^reject"
+    - kind: expression_statement
+      has:
+        kind: call_expression
+        has:
+          field: function
+          regex: "^(?:(?:globalThis|window)\\.)?setTimeout$"
+---
+id: no-fixed-wait-nix
+language: Nix
+severity: error
+message: No fixed sleep or time.sleep in Nix scripts/tests; use wait_for_unit, wait_until_succeeds, inotifywait, Type=notify, or sleep infinity.
+rule:
+  kind: string_fragment
+  any:
+    - regex: "(?:^|[;&|(\\s/'])sleep\\s+(?:[0-9]|\"|\\$)"
+    - regex: "\\btime\\.sleep\\s*\\("
+---
+id: no-fixed-wait-workflow
+language: Yaml
+severity: error
+message: No fixed sleep or time.sleep in GitHub Actions workflows.
+files:
+  - .github/workflows/*.yml
+  - .github/workflows/*.yaml
+  - "**/.github/workflows/*.yml"
+  - "**/.github/workflows/*.yaml"
+  - .github/actions/**/action.yml
+  - .github/actions/**/action.yaml
+  - "**/.github/actions/**/action.yml"
+  - "**/.github/actions/**/action.yaml"
+rule:
+  all:
+    - any:
+        - kind: block_mapping_pair
+        - kind: flow_pair
+    - has:
+        field: key
+        regex: "^['\"]?run['\"]?$"
+    - has:
+        field: value
+        any:
+          - regex: "(?:^|[;&|(\\s/'])sleep\\s+(?:[0-9]|\"|\\$)"
+          - regex: "\\btime\\.sleep\\s*\\("
