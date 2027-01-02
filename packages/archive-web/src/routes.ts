@@ -101,7 +101,6 @@ export function createArchiveApp<Pool>(
         _emitSearchTimeoutLog(reads, {
           latencyMs: Date.now() - startedAt,
           budgetMs: err.budgetMs,
-          query: parsed.value.query,
         });
         c.header("Cache-Control", ARCHIVE_NO_STORE_CACHE_CONTROL);
         if (asHtml) {

@@ -100,21 +100,21 @@ describe("renderSearchTimeoutHtml", () => {
 });
 
 describe("_emitSearchTimeoutLog", () => {
-  it("logs a structured public_search_timeout JSON line through PublicSearchReads.log", () => {
+  it("logs a structured public_search_timeout JSON line without search terms", () => {
     const { hooks, logLines } = buildFakeHooks();
 
     _emitSearchTimeoutLog(hooks, {
       latencyMs: 20_012,
       budgetMs: 20_000,
-      query: "budget",
     });
 
     expect(logLines).toHaveLength(1);
-    expect(JSON.parse(logLines[0] ?? "")).toStrictEqual({
+    const parsed: unknown = JSON.parse(logLines[0] ?? "");
+    expect(parsed).toStrictEqual({
       event: "public_search_timeout",
       latency_ms: 20_012,
       budget_ms: 20_000,
-      query: "budget",
     });
+    expect(parsed).not.toHaveProperty("query");
   });
 });

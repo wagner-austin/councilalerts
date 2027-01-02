@@ -144,8 +144,9 @@ export function writeUnhandledArchiveError(
   log: (...args: readonly string[]) => void,
   error: unknown,
 ): void {
+  const path = url === undefined ? "undefined" : new URL(url, "http://localhost").pathname;
   log(
-    `Unhandled archive request error for ${String(method)} ${String(url)}:`,
+    `Unhandled archive request error for ${String(method)} ${path}:`,
     formatErrorChain(error),
   );
   if (!res.headersSent) {

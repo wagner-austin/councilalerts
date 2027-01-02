@@ -318,7 +318,16 @@ describe("startArchiveServer, installArchiveShutdown, and runArchiveServerFromPr
         return fakeSentRes;
       },
     };
-    writeUnhandledArchiveError("GET", "/test", fakeSentRes, () => undefined, new Error("late"));
+    const logged: string[][] = [];
+    writeUnhandledArchiveError(
+      "GET",
+      "/public/search?q=SECRET_UNHANDLED_TERM",
+      fakeSentRes,
+      (...args) => logged.push([...args]),
+      new Error("late"),
+    );
     expect(endedChunks).toEqual([JSON.stringify({ error: "Internal server error" })]);
+    expect(JSON.stringify(logged)).toContain("/public/search");
+    expect(JSON.stringify(logged)).not.toContain("SECRET_UNHANDLED_TERM");
   });
 });

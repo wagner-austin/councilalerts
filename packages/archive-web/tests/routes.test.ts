@@ -146,6 +146,61 @@ describe("archive-web routes", () => {
     expect(errHtml.logs.some((entry) => entry[0] === "Archive search HTML error:")).toBe(true);
   });
 
+  it("never writes search words or recognized facet words to any log line across /public/search and /public/search.html", async () => {
+    const sentinel = "SENTINEL_ROUTE_QUERY_TERM";
+    const facet = "video";
+    const encoded = encodeURIComponent(`${sentinel} ${facet}`);
+    const widenHandler = async (
+      text: string,
+      values?: readonly unknown[],
+    ): Promise<ArchiveQueryResult> => {
+      if (text.includes("public_search_words_all_dropped")) {
+        return { rows: [{ dropped: false }] };
+      }
+      if (text.includes("archive_search(") && values?.[4] !== null) {
+        return { rows: [] };
+      }
+      return { rows: [] };
+    };
+    const timeoutHandler = async (text: string): Promise<ArchiveQueryResult> => {
+      if (text.includes("archive_search(")) {
+        const err = new Error("canceling statement due to statement timeout") as Error & { code: string };
+        err.code = "57014";
+        throw err;
+      }
+      return { rows: [] };
+    };
+    const boomHandler = async (text: string): Promise<ArchiveQueryResult> => {
+      if (text.includes("archive_search(")) {
+        throw new Error("synthetic db failure");
+      }
+      return { rows: [] };
+    };
+
+    for (const path of ["/public/search", "/public/search.html"]) {
+      const ok = await dispatch("GET", `${path}?q=${encoded}`, widenHandler);
+      expect(ok.res.status).toBe(200);
+      expect(ok.logs.length).toBeGreaterThan(0);
+      expect(JSON.stringify(ok.logs)).not.toContain(sentinel);
+      expect(JSON.stringify(ok.logs)).not.toContain(facet);
+
+      const timedOut = await dispatch("GET", `${path}?q=${encoded}`, timeoutHandler, {
+        statementTimeoutMs: 2000,
+        siteOrigin: "https://example.com",
+      });
+      expect(timedOut.res.status).toBe(PUBLIC_SEARCH_TIMEOUT_STATUS);
+      expect(timedOut.logs.length).toBeGreaterThan(0);
+      expect(JSON.stringify(timedOut.logs)).not.toContain(sentinel);
+      expect(JSON.stringify(timedOut.logs)).not.toContain(facet);
+
+      const errored = await dispatch("GET", `${path}?q=${encoded}`, boomHandler);
+      expect(errored.res.status).toBe(500);
+      expect(errored.logs.length).toBeGreaterThan(0);
+      expect(JSON.stringify(errored.logs)).not.toContain(sentinel);
+      expect(JSON.stringify(errored.logs)).not.toContain(facet);
+    }
+  });
+
   it("serves /public/catalog for GET, OPTIONS, 405, and 500 error", async () => {
     const catalogHandler = async (text: string): Promise<ArchiveQueryResult> => {
       if (text.includes("archive_catalog(")) {

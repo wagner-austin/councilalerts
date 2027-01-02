@@ -5,10 +5,8 @@ const _SLOW_SEARCH_MS: number = 500;
 interface _SearchLatencyFields {
   readonly latencyMs: number;
   readonly sqlMs: number;
-  readonly query: string;
   readonly resultCount: number;
   readonly returned: number;
-  readonly relaxedFacets: readonly string[];
 }
 
 export function _emitSearchLatencyLog<Pool>(
@@ -20,10 +18,8 @@ export function _emitSearchLatencyLog<Pool>(
       event: "public_search",
       latency_ms: fields.latencyMs,
       sql_ms: fields.sqlMs,
-      query: fields.query,
       result_count: fields.resultCount,
       returned: fields.returned,
-      relaxed_facets: fields.relaxedFacets,
     }),
   );
   if (fields.latencyMs > _SLOW_SEARCH_MS) {
@@ -31,7 +27,6 @@ export function _emitSearchLatencyLog<Pool>(
       JSON.stringify({
         event: "slow_public_search",
         latency_ms: fields.latencyMs,
-        query: fields.query,
       }),
     );
   }
@@ -40,7 +35,6 @@ export function _emitSearchLatencyLog<Pool>(
 interface _SearchTimeoutFields {
   readonly latencyMs: number;
   readonly budgetMs: number;
-  readonly query: string;
 }
 
 export function _emitSearchTimeoutLog<Pool>(
@@ -52,7 +46,6 @@ export function _emitSearchTimeoutLog<Pool>(
       event: "public_search_timeout",
       latency_ms: fields.latencyMs,
       budget_ms: fields.budgetMs,
-      query: fields.query,
     }),
   );
 }
