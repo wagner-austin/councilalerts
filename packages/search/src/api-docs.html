@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>API Docs — Council Alerts</title>
-    <link rel="canonical" href="${SITE_ORIGIN}/api/docs">
+    <link rel="canonical" href="__SITE_ORIGIN__/api/docs">
     <style>
         :root {
             --bg: #fafafa;
@@ -107,7 +107,7 @@
 <body>
     <div class="nav">&larr; <a href="/">Back to Council Alerts</a></div>
     <h1>Council Alerts API Reference</h1>
-    <p class="subtitle">Endpoints for programmatic search across Orange County city councils dated 2020-01-01 to 2026-12-31. Canonical host: <code>${SITE_ORIGIN}</code>. No authentication. Public GET endpoints send <code>Access-Control-Allow-Origin: *</code> (<code>Access-Control-Allow-Methods: GET, OPTIONS</code>, <code>Access-Control-Allow-Headers: Content-Type</code>) with no <code>Access-Control-Allow-Credentials</code> header; successful JSON answers on <code>/api/search</code> and <code>/api/catalog</code> send <code>Cache-Control: public, max-age=300</code> (error answers send <code>Cache-Control: no-store</code>).</p>
+    <p class="subtitle">Endpoints for programmatic search across Orange County city councils dated 2020-01-01 to 2026-12-31. Canonical host: <code>__SITE_ORIGIN__</code>. No authentication. Public GET endpoints send <code>Access-Control-Allow-Origin: *</code> (<code>Access-Control-Allow-Methods: GET, OPTIONS</code>, <code>Access-Control-Allow-Headers: Content-Type</code>) with no <code>Access-Control-Allow-Credentials</code> header; successful JSON answers on <code>/api/search</code> and <code>/api/catalog</code> send <code>Cache-Control: public, max-age=300</code> (error answers send <code>Cache-Control: no-store</code>).</p>
 
     <p>
         This page is the human-readable companion to
@@ -151,7 +151,7 @@
     <p>Words in <code>q</code> that name an agency, a body, a document type or a date are recognised as filters too. Agency and date filters always remain applied. An inferred body or document type that matches nothing may be searched as words instead; <code>relaxedFacets</code> names only those relaxed terms. <code>coverageNotice</code> explains an agency unavailable on this portal, or is <code>null</code> when the requested agencies are published.</p>
 
     <h3>Example</h3>
-<pre><code>curl '${SITE_ORIGIN}/api/search?q=calpers+unfunded+liability&amp;limit=3'</code></pre>
+<pre><code>curl '__SITE_ORIGIN__/api/search?q=calpers+unfunded+liability&amp;limit=3'</code></pre>
 
     <h3>Example response</h3>
 <pre><code>{
@@ -259,7 +259,7 @@
     <p>What the portal holds: every published agency, every body under it and every document type, with document counts, earliest and latest meeting dates and the time of the last update. <code>floorDate</code> is the earliest meeting date the portal serves: every count, every search and every document read holds only documents dated on or after it, so a document dated earlier, or with no meeting date, is not served. Each agency carries its <code>kind</code> (<code>city</code>, <code>water</code>, <code>school</code>, <code>sanitation</code>, <code>fire</code>, <code>other-district</code>) and its date range across all its bodies, and <code>kinds</code> lists the kinds present, in display order, with their headings. The slugs in the response are the exact values the <code>jurisdiction</code>, <code>body</code> and <code>type</code> filters accept. A body listed with zero documents is covered but holds nothing yet. A document type's count is what its filtered listing returns, so a document filed under two bodies (a joint meeting's packet) is in both bodies' counts; the agency and overall totals count each document once. No parameters; cacheable for five minutes.</p>
 
     <h3>Example</h3>
-<pre><code>curl '${SITE_ORIGIN}/api/catalog'</code></pre>
+<pre><code>curl '__SITE_ORIGIN__/api/catalog'</code></pre>
 
     <h3>Example response (abridged)</h3>
 <pre><code>{
@@ -314,7 +314,7 @@
     </ul>
 
     <h3>Example</h3>
-<pre><code>curl '${SITE_ORIGIN}/api/documents/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/pages?offset=10&amp;limit=3'</code></pre>
+<pre><code>curl '__SITE_ORIGIN__/api/documents/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/pages?offset=10&amp;limit=3'</code></pre>
 
     <h3>Redirects</h3>
     <p>Duplicate documents are periodically merged, which retires the losing <code>documentId</code>. A request for a retired id returns the surviving document rather than a 404, and the response carries <code>redirectedFrom</code> set to the id you asked for. Treat that field as a signal to update whatever stored the old id. It is absent on every other response.</p>

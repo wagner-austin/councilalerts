@@ -7,7 +7,7 @@
 > Coverage runs from 2020-01-01 to 2026-12-31 for every city council: a document
 > whose meeting date is earlier, or that has no meeting date, is not
 > served.
-> Canonical host: ${SITE_ORIGIN}
+> Canonical host: __SITE_ORIGIN__
 
 ## AI agents: use the /ai URL
 
@@ -15,7 +15,7 @@ The recommended entry point for AI agents (Claude, ChatGPT, any tool
 without JavaScript execution) is:
 
 ```
-${SITE_ORIGIN}/ai?q=YOUR+QUERY
+__SITE_ORIGIN__/ai?q=YOUR+QUERY
 ```
 
 That URL returns a fully rendered HTML page on the first request —
@@ -408,4 +408,4 @@ what each one holds today.
 ## Human-readable docs
 
 For a more browsable reference with `curl` examples:
-${SITE_ORIGIN}/api/docs
+__SITE_ORIGIN__/api/docs
