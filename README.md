@@ -33,10 +33,16 @@ The site listens on `http://127.0.0.1:8080` by default. Optional settings live i
 ### Load the database from an export
 
 ```bash
-./scripts/load-archive.sh /path/to/export
+make load-archive EXPORT=/path/to/export
 ```
 
-This loads a `pg_dump` directory export into a staging database (`<db>_new`), applies `schema/archive_after_restore.sql` and `schema/archive_search.sql`, verifies `counts.tsv` when present, and swaps it into place while keeping the previous database as `<db>_old` (pass `--replace` if the target already holds documents).
+This loads a `pg_dump` directory export into a staging database (`<db>_new`), applies `schema/archive_after_restore.sql` and `schema/archive_search.sql`, verifies `counts.tsv` when present via `schema/archive_verify_counts.sql`, and swaps it into place in one transaction via `schema/archive_swap.sql` while keeping the previous database as `<db>_old` (pass `REPLACE=1` if the target already holds documents, and `DB=<name>` to override the database name). If a load fails before completion, `/tmp/archive-dump` remains in the Postgres container until the next `make load-archive` run (or manual removal).
+
+To roll back after a swap, stop the API and run:
+
+```sql
+BEGIN; ALTER DATABASE archive RENAME TO archive_bad; ALTER DATABASE archive_old RENAME TO archive; COMMIT;
+```
 
 ## Count a result
 
