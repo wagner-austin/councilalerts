@@ -4,6 +4,8 @@ import { readDocumentLink } from "./links.js";
 import { navigateToDocument } from "./document.js";
 
 export function closeViewer() {
+    var controller = state.activeViewerController;
+    state.activeViewerController = null;
     if (state.activeViewerEl) {
         state.activeViewerEl.remove();
         state.activeViewerEl = null;
@@ -13,6 +15,9 @@ export function closeViewer() {
         state.activeResultEl.querySelector(".expand-toggle").setAttribute("aria-expanded", "false");
         state.activeResultEl.style.borderColor = "";
         state.activeResultEl = null;
+    }
+    if (controller !== null) {
+        controller.abort();
     }
 }
 
@@ -34,17 +39,21 @@ export function openDocument(docId, matchedPage, resultEl) {
     detailDiv.innerHTML = '<div class="status">Loading...</div>';
     resultEl.appendChild(detailDiv);
     state.activeViewerEl = detailDiv;
+    var controller = new AbortController();
+    state.activeViewerController = controller;
 
     var pageOffset = Math.max(0, matchedPage - 2);
     var url = API_BASE + "/documents/" + encodeURIComponent(docId) +
         "/pages?offset=" + String(pageOffset) + "&limit=5";
 
-    fetch(url)
+    fetch(url, { signal: controller.signal })
         .then(function (res) {
+            if (state.activeViewerEl !== detailDiv) return null;
             if (!res.ok) throw new Error("Failed to load (" + String(res.status) + ")");
             return res.json();
         })
         .then(function (data) {
+            if (state.activeViewerEl !== detailDiv || data === null) return;
             var html = "";
             if (typeof data.redirectedFrom === "string") {
                 html += '<div class="status">This document was merged with a ' +
@@ -73,6 +82,7 @@ export function openDocument(docId, matchedPage, resultEl) {
             }
         })
         .catch(function (err) {
+            if (state.activeViewerEl !== detailDiv) return;
             detailDiv.innerHTML = '<div class="error">' + escapeHtml(err.message) + "</div>";
         });
 }

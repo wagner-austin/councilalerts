@@ -1,13 +1,14 @@
-import { BASE_PATH, LIMIT, emptyFilters, state } from "./state.js";
+import { LIMIT, beginView, emptyFilters, state } from "./state.js";
 import {
-    agencyPanel, agencyPicker, bodySelect, clearFiltersBtn, homeLink,
-    queryInput, searchBtn, sortSelect, documentDiv,
+    agencyPanel, agencyPicker, bodySelect, catalogDiv, clearFiltersBtn, homeLink,
+    queryInput, resultsDiv, searchBtn, sortSelect, documentDiv,
 } from "./dom.js";
 import { populateFilterOptions, toggleAgency } from "./filters.js";
-import { hasAnyFilter } from "./links.js";
+import { hasAnyFilter, syncUrlToBase } from "./links.js";
 import { showCatalog } from "./agencies.js";
 import { doSearch } from "./search.js";
 import { loadWholeDocument, parseDocumentRoute } from "./document.js";
+import { closeViewer } from "./viewer.js";
 
 function refilter() {
     populateFilterOptions();
@@ -67,11 +68,7 @@ homeLink.addEventListener("click", function (e) {
     state.currentFilters = emptyFilters();
     queryInput.value = "";
     populateFilterOptions();
-    if (typeof window.history !== "undefined" &&
-        typeof window.history.pushState === "function" &&
-        window.location.pathname + window.location.search !== BASE_PATH) {
-        window.history.pushState({}, "", BASE_PATH);
-    }
+    syncUrlToBase();
     showCatalog();
     queryInput.focus();
 });
@@ -102,6 +99,10 @@ export function dispatchRoute(opts) {
     var p = readSearchParamsFromUrl();
     state.currentQuery = p.q;
     if (docId === "") {
+        beginView();
+        closeViewer();
+        catalogDiv.innerHTML = "";
+        resultsDiv.innerHTML = "";
         documentDiv.innerHTML = '<div class="error">Invalid document address</div>';
         return;
     }

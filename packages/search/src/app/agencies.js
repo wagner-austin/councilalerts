@@ -1,4 +1,4 @@
-import { state } from "./state.js";
+import { beginView, isCurrentView, state } from "./state.js";
 import { catalogDiv, documentDiv, queryInput, resultsDiv } from "./dom.js";
 import { dateRange, escapeAttr, escapeHtml, formatCount } from "./format.js";
 import { agencyNoun, findJurisdiction, hasBodyChoice, liveBodies, loadCatalog } from "./catalog.js";
@@ -49,14 +49,19 @@ function renderCatalog(data) {
 }
 
 export function showCatalog() {
+    var view = beginView();
     closeViewer();
     resultsDiv.innerHTML = "";
     showSortOrder("");
     documentDiv.innerHTML = "";
     catalogDiv.innerHTML = '<div class="status">Loading the collection...</div>';
     loadCatalog()
-        .then(function (data) { renderCatalog(data); })
+        .then(function (data) {
+            if (!isCurrentView(view.token)) return;
+            renderCatalog(data);
+        })
         .catch(function (err) {
+            if (!isCurrentView(view.token)) return;
             catalogDiv.innerHTML = '<div class="error">' + escapeHtml(err.message) + "</div>";
         });
 }
@@ -100,7 +105,7 @@ export function wireBodyChips(container) {
 
 export function chooseAgency(slug, body) {
     state.agencyNone = false;
-    state.currentFilters = { jurisdictions: [slug], body: body, date: "" };
+    state.currentFilters = { jurisdictions: [slug], body: body, date: "", sort: "" };
     normalizeTicked();
     populateFilterOptions();
     queryInput.value = "";
