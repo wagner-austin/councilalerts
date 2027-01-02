@@ -54,15 +54,33 @@ jobs:
           docker run -d --rm --name search-bad -p 18081:80 -e SITE_ORIGIN=https://example.com/sub councilalerts-search-test
           test "$(curl -s -o /dev/null -w '%{http_code}' --retry 15 --retry-delay 1 --retry-all-errors http://127.0.0.1:18080/healthz)" = "204"
           curl -fsS http://127.0.0.1:18080/ | grep -Fq 'https://archive.example.com'
-          ! curl -fsS http://127.0.0.1:18080/ | grep -Fq '__SITE_ORIGIN__'
+          if curl -fsS http://127.0.0.1:18080/ | grep -Fq '__SITE_ORIGIN__'; then exit 1; fi
           curl -fsSI http://127.0.0.1:18080/ | grep -iq '^last-modified:'
           curl -fsS http://127.0.0.1:18080/api/docs | grep -Fq 'https://archive.example.com'
-          ! curl -fsS http://127.0.0.1:18080/api/docs | grep -Fq '__SITE_ORIGIN__'
+          if curl -fsS http://127.0.0.1:18080/api/docs | grep -Fq '__SITE_ORIGIN__'; then exit 1; fi
           curl -fsS http://127.0.0.1:18080/llms.txt | grep -Fq 'https://archive.example.com'
-          ! curl -fsS http://127.0.0.1:18080/llms.txt | grep -Fq '__SITE_ORIGIN__'
+          if curl -fsS http://127.0.0.1:18080/llms.txt | grep -Fq '__SITE_ORIGIN__'; then exit 1; fi
           test "$(curl -s -o /dev/null -w '%{http_code}:%{redirect_url}' -H 'Host: old.example.com' 'http://127.0.0.1:18080/doc?q=1')" = "301:https://archive.example.com/doc?q=1"
           test "$(curl -s -o /dev/null -w '%{http_code}:%{redirect_url}' -H 'Host: sub.legacy.example.com' 'http://127.0.0.1:18080/x')" = "301:https://archive.example.com/x"
           test "$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 1 --retry-all-errors http://127.0.0.1:18081/healthz)" = "500"
       - name: Clean up search nginx containers
         if: always()
         run: docker rm -f search-ok search-bad 2>/dev/null || true
+      - name: Verify archive load SQL guards and swap in PostgreSQL 16
+        env:
+          PGPASSWORD: testpassword
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -v db=load_smoke -v stage_db=load_smoke_new -v old_db=load_smoke_old -v replace=0 -f schema/archive_prepare_stage.sql
+          psql -h 127.0.0.1 -U postgres -d load_smoke_new -v ON_ERROR_STOP=1 -f schema/init.sql
+          psql -h 127.0.0.1 -U postgres -d load_smoke_new -v ON_ERROR_STOP=1 -v schema=public -f schema/archive_counts.sql -f schema/archive_verify_counts.sql
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -v db=load_smoke -v stage_db=load_smoke_new -v old_db=load_smoke_old -f schema/archive_swap.sql
+          psql -h 127.0.0.1 -U postgres -d load_smoke -v ON_ERROR_STOP=1 -c "INSERT INTO public.document_categories (slug, jurisdiction, body, doc_type) VALUES ('irvine.council.agenda','irvine','council','agenda'); INSERT INTO public.documents (id, tenant_id, title, source, category, format, content_hash, meeting_date) VALUES ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','a','s','irvine.council.agenda','pdf','abc','2025-01-15');"
+          if psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -v db=load_smoke -v stage_db=load_smoke_new -v old_db=load_smoke_old -v replace=0 -f schema/archive_prepare_stage.sql; then exit 1; fi
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -v db=load_smoke -v stage_db=load_smoke_new -v old_db=load_smoke_old -v replace=1 -f schema/archive_prepare_stage.sql
+          psql -h 127.0.0.1 -U postgres -d load_smoke_new -v ON_ERROR_STOP=1 -f schema/init.sql
+          psql -h 127.0.0.1 -U postgres -d load_smoke_new -v ON_ERROR_STOP=1 -c "INSERT INTO public.export_counts VALUES ('documents','irvine',99);"
+          if psql -h 127.0.0.1 -U postgres -d load_smoke_new -v ON_ERROR_STOP=1 -v schema=public -f schema/archive_counts.sql -f schema/archive_verify_counts.sql; then exit 1; fi
+          psql -h 127.0.0.1 -U postgres -d load_smoke_new -v ON_ERROR_STOP=1 -c "DELETE FROM public.export_counts;"
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -v db=load_smoke -v stage_db=load_smoke_new -v old_db=load_smoke_old -f schema/archive_swap.sql
+          if psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -v db=load_smoke -v stage_db=load_smoke_new -v old_db=load_smoke_old -v replace=1 -f schema/archive_prepare_stage.sql; then exit 1; fi
