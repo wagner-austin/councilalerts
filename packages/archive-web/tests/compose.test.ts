@@ -25,6 +25,12 @@ describe("root docker-compose.yml isolation", () => {
     expect(rawText).toContain(
       "postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa",
     );
+    expect(rawText).toContain(
+      "./schema/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro",
+    );
+    expect(rawText).toContain(
+      "./schema/archive_search.sql:/docker-entrypoint-initdb.d/02-archive_search.sql:ro",
+    );
 
     for (const pattern of FORBIDDEN_PATTERNS) {
       expect(rawText).not.toMatch(pattern);
