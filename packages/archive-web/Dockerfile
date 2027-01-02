@@ -1,4 +1,4 @@
-FROM node:24-slim AS builder
+FROM node:26-slim AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json tsconfig.base.json ./
@@ -28,7 +28,7 @@ RUN npx tsc -p packages/shared/tsconfig.json \
     && npx tsc -p packages/public-search-core/tsconfig.json \
     && npx tsc -p packages/archive-web/tsconfig.json
 
-FROM node:24-slim AS prod-deps
+FROM node:26-slim AS prod-deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -46,7 +46,7 @@ RUN npm ci --omit=dev --include-workspace-root=false --ignore-scripts \
     --workspace=@councilalerts/search-query-parser \
     --workspace=@councilalerts/public-search-core
 
-FROM node:24-slim AS runtime
+FROM node:26-slim AS runtime
 RUN groupadd --system app && useradd --system --gid app app
 WORKDIR /app
 
