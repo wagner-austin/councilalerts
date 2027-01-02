@@ -28,6 +28,9 @@ updates:
       compose-dependencies:
         patterns:
           - "*"
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
