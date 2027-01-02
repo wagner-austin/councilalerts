@@ -25,6 +25,17 @@ export function searchHref(query, filters, offset) {
     return BASE_PATH + qs;
 }
 
+export function syncUrlToBase(opts) {
+    if (typeof window.history === "undefined" || typeof window.history.pushState !== "function") {
+        return;
+    }
+    if (window.location.pathname + window.location.search === BASE_PATH) {
+        return;
+    }
+    var method = (opts && opts.replace) ? "replaceState" : "pushState";
+    window.history[method]({}, "", BASE_PATH);
+}
+
 export function syncUrlForSearch(query, offset, opts) {
     if (typeof window.history === "undefined" || typeof window.history.pushState !== "function") {
         return;

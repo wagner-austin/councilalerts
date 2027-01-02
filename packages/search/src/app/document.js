@@ -1,4 +1,4 @@
-import { API_BASE, BASE_PATH, DOC_PAGE_BATCH, state } from "./state.js";
+import { API_BASE, BASE_PATH, DOC_PAGE_BATCH, beginView, isCurrentView, state } from "./state.js";
 import { catalogDiv, documentDiv, resultsDiv } from "./dom.js";
 import { escapeAttr, escapeHtml, formatCount, formatDate, formatPageContent, isHttpUrl } from "./format.js";
 import { labelsForCategory, loadCatalog } from "./catalog.js";
@@ -49,13 +49,12 @@ function pageBlockHtml(p, matchedPage, query, videoUrl) {
 }
 
 export function loadWholeDocument(documentId, matchedPage) {
-    state.documentLoadToken += 1;
-    var token = state.documentLoadToken;
+    var view = beginView();
     closeViewer();
     catalogDiv.innerHTML = "";
     resultsDiv.innerHTML = "";
     documentDiv.innerHTML = '<div class="doc-view"><div class="status">Loading document...</div></div>';
-    loadCatalog().catch(function () { /* labels fall back to slugs */ });
+    loadCatalog().catch(function () {});
 
     var query = state.currentQuery;
     var pagesEl = null;
@@ -74,7 +73,8 @@ export function loadWholeDocument(documentId, matchedPage) {
     function fetchBatch(offset) {
         var url = API_BASE + "/documents/" + encodeURIComponent(documentId) +
             "/pages?offset=" + String(offset) + "&limit=" + String(DOC_PAGE_BATCH);
-        return fetch(url).then(function (res) {
+        return fetch(url, { signal: view.signal }).then(function (res) {
+            if (!isCurrentView(view.token)) return null;
             if (!res.ok) throw new Error("Failed to load (" + String(res.status) + ")");
             return res.json();
         });
@@ -136,7 +136,7 @@ export function loadWholeDocument(documentId, matchedPage) {
     }
 
     function failed(err) {
-        if (token !== state.documentLoadToken) return;
+        if (!isCurrentView(view.token)) return;
         progressEl.textContent = "Could not load more pages: " + (err.message || String(err));
     }
 
@@ -146,7 +146,7 @@ export function loadWholeDocument(documentId, matchedPage) {
         var offset = Math.max(0, first - DOC_PAGE_BATCH);
         fetchBatch(offset).then(function (data) {
             busy = false;
-            if (token !== state.documentLoadToken) return;
+            if (!isCurrentView(view.token) || data === null) return;
 
             var anchor = pagesEl.firstElementChild;
             var before = anchor.getBoundingClientRect().top;
@@ -166,7 +166,7 @@ export function loadWholeDocument(documentId, matchedPage) {
         busy = true;
         fetchBatch(next).then(function (data) {
             busy = false;
-            if (token !== state.documentLoadToken) return;
+            if (!isCurrentView(view.token) || data === null) return;
             pagesEl.insertAdjacentHTML("beforeend", pagesHtml(data));
 
             next = data.pages.length > 0 ? next + data.pages.length : total;
@@ -180,18 +180,19 @@ export function loadWholeDocument(documentId, matchedPage) {
 
     function watchLaterEnd() {
         var observer = new IntersectionObserver(function (entries) {
-            if (token !== state.documentLoadToken) {
+            if (!isCurrentView(view.token)) {
                 observer.disconnect();
                 return;
             }
             if (entries[0].isIntersecting) loadLater();
         });
+        view.signal.addEventListener("abort", function () { observer.disconnect(); }, { once: true });
         observer.observe(laterEl);
     }
 
     var firstOffset = matchedPage ? Math.floor((matchedPage - 1) / DOC_PAGE_BATCH) * DOC_PAGE_BATCH : 0;
     var run = fetchBatch(firstOffset).then(function (data) {
-        if (token !== state.documentLoadToken) return;
+        if (!isCurrentView(view.token) || data === null) return;
         renderHeader(data);
         videoUrl = isHttpUrl(data.document.source) ? data.document.source : "";
         pagesEl.insertAdjacentHTML("beforeend", pagesHtml(data));
@@ -211,7 +212,7 @@ export function loadWholeDocument(documentId, matchedPage) {
     });
 
     run.catch(function (err) {
-        if (token !== state.documentLoadToken) return;
+        if (!isCurrentView(view.token)) return;
         documentDiv.innerHTML = '<div class="doc-view">' +
             '<a class="doc-back" href="' + escapeAttr(BASE_PATH) + '">&larr; Back</a>' +
             '<div class="error">' + escapeHtml(err.message) + "</div></div>";
