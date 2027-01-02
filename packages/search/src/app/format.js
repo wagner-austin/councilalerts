@@ -17,7 +17,7 @@ export function isHttpUrl(s) {
 }
 
 export function formatCount(n) {
-    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return Number(n).toLocaleString("en-US");
 }
 
 export function parseHmsSeconds(text) {
