@@ -78,7 +78,7 @@ const SEARCH_INPUT_SCHEMA = z
       .optional(),
     type: z
       .string()
-      .describe("Document type slug: agenda, minutes, transcript, or attachment.")
+      .describe("Document type slug: agenda, minutes, staff-report, transcript, or attachment.")
       .optional(),
     date: z
       .string()
@@ -176,7 +176,7 @@ function createArchiveMcpServer<Pool>(
     {
       title: "Search Council Records",
       description:
-        "Search Orange County city council agendas, minutes, transcripts, and attachments from 2020 through 2026 by keywords or jurisdiction, body, document type, and meeting date filters.",
+        "Search Orange County city council agendas, minutes, staff reports, transcripts, and attachments (2020-2026). Transcripts are automatic and can have mistakes, especially in names; check the recording before quoting.",
       inputSchema: SEARCH_INPUT_SCHEMA,
       annotations: { title: "Search Council Records", ...READ_ONLY_ANNOTATIONS },
     },

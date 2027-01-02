@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Privacy Policy — Council Alerts</title>
+    <link rel="canonical" href="__SITE_ORIGIN__/privacy">
+    <link rel="icon" type="image/png" href="/icon.png">
+    <style>
+        :root {
+            --bg: #fafafa;
+            --fg: #1a1a1a;
+            --fg-muted: #555;
+            --fg-dim: #777;
+            --card-border: #ddd;
+            --code-bg: #f5f5f5;
+            --code-border: #e0e0e0;
+            --accent: #1f6feb;
+            --accent-hover: #1858c4;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #121212;
+                --fg: #ececec;
+                --fg-muted: #b8b8b8;
+                --fg-dim: #8a8a8a;
+                --card-border: #2e2e2e;
+                --code-bg: #1a1a1a;
+                --code-border: #2e2e2e;
+                --accent: #4a90ff;
+                --accent-hover: #6aa6ff;
+            }
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 16px;
+            line-height: 1.6;
+            color: var(--fg);
+            background: var(--bg);
+            padding: 2.5rem clamp(1rem, 4vw, 3rem);
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            margin-bottom: 0.3rem;
+        }
+        h2 {
+            font-size: 1.35rem;
+            font-weight: 600;
+            margin: 2rem 0 0.7rem;
+            padding-top: 1.1rem;
+            border-top: 1px solid var(--card-border);
+        }
+        p { margin-bottom: 0.85rem; color: var(--fg-muted); }
+        .subtitle {
+            color: var(--fg-dim);
+            font-size: 1rem;
+            margin-bottom: 1.75rem;
+        }
+        code {
+            background: var(--code-bg);
+            border: 1px solid var(--code-border);
+            border-radius: 3px;
+            padding: 0.05rem 0.4rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.9em;
+            color: var(--fg);
+        }
+        ul { margin: 0 0 1rem 1.5rem; color: var(--fg-muted); }
+        li { margin-bottom: 0.4rem; }
+        a { color: var(--accent); text-decoration: none; }
+        a:hover { color: var(--accent-hover); text-decoration: underline; }
+        .nav {
+            margin-bottom: 1.5rem;
+            font-size: 0.95rem;
+            color: var(--fg-dim);
+        }
+    </style>
+</head>
+<body>
+    <div class="nav">&larr; <a href="/">Back to Council Alerts</a></div>
+    <h1>Privacy Policy</h1>
+    <p class="subtitle">Last updated: January 2027 &middot; <code>__SITE_ORIGIN__</code></p>
+
+    <p>
+        Council Alerts is a free, read-only archive of Orange County city
+        council records. It uses no accounts, cookies, analytics, ads, or
+        cross-session tracking.
+    </p>
+
+    <h2>Data and logs</h2>
+    <ul>
+        <li><strong>Request data:</strong> Council Alerts processes your search parameters or document ID to answer each request, and receives your IP address for rate limiting. It never requests conversation history, Claude memory, or user files.</li>
+        <li><strong>Logging:</strong> HTTP access logs are off. Search and timeout logs store only timing and counts, not search words.</li>
+        <li><strong>Error logs and retention:</strong> Application and proxy error logs may record your IP address and request URL (including query strings on <code>/api/search</code> and <code>/ai</code>; <code>/mcp</code> sends queries in the POST body). Container logs on the host rotate at up to three 10&nbsp;MB files per container and clear when recreated; no separate archive is kept.</li>
+    </ul>
+
+    <h2>Hosting and third parties</h2>
+    <p>
+        Cloudflare runs the edge proxy and tunnel, and Oracle Cloud
+        Infrastructure hosts the server. Cloudflare handles IP addresses and
+        HTTP headers under the
+        <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare Privacy Policy</a>.
+        We sell no user data. Only Cloudflare and Oracle handle it, to run the
+        connection and the server.
+    </p>
+
+    <h2>Public records and transcripts</h2>
+    <p>
+        Agendas, minutes, staff reports, and attachments come from Orange
+        County cities. Transcripts are automatic, don't cover every meeting,
+        and can contain mistakes, especially in names; check the recording
+        before quoting.
+    </p>
+
+    <h2 id="contact">Contact</h2>
+    <ul>
+        <li><strong>Support and privacy:</strong> <a href="https://github.com/wagner-austin/councilalerts/issues">GitHub Issues</a>.</li>
+        <li><strong>Security reports:</strong> <a href="https://github.com/wagner-austin/councilalerts/security/advisories/new">GitHub Private Vulnerability Reporting</a>.</li>
+    </ul>
+</body>
+</html>
